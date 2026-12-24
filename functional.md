@@ -214,7 +214,7 @@ To be measured on the console.
 - Audio output through ALSA, with the same library as MIDI.
 - Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS has neither, so a build variant draws through its Mali driver, for tests only (see [bsp/README.md](bsp/README.md#muos-the-test-bench)).
 - Slint has no processor-drawn fallback here, and the interface names the GPU in use, because Mesa can fall back to the processor silently.
-- Slint is under GPLv3, or a paid licence for a closed-source product on an embedded device. **Distributing `player` therefore means publishing its source under GPLv3**, or paying.
+- Licence: our source is under MIT, but the compiled `player` is under GPLv3 because of Slint, unless a Slint licence is paid. See [README.md](README.md#license).
 - Buttons: Linux input devices (`evdev`), with the codes of the console's device tree. They do not go through the display thread, which can wait up to 16 ms for the screen.
 
 ### `bsp/`
