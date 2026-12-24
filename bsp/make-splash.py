@@ -46,6 +46,7 @@ def draw():
 
     text(322, "MIDI Player", "DejaVuSans-Bold.ttf", 34, WHITE)
     text(362, "Starting", "DejaVuSans.ttf", 17, DIM)
+    text(400, "Hold Menu to add files by USB", "DejaVuSans.ttf", 16, ACCENT)
     return image.resize(SIZE, Image.LANCZOS)
 
 
