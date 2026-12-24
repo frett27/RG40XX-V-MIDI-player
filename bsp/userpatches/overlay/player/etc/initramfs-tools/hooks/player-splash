@@ -1,0 +1,5 @@
+#!/bin/sh
+# Put the start-up picture in the initramfs.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+cp /usr/local/share/player/splash.raw "$DESTDIR/"

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Wait for the first image of `player`. If it does not come, show why in place
+# of the start-up picture.
+for tenth in $(seq 150); do
+	[ -e /run/player-drawn ] && exit 0
+	sleep 0.1
+done
+{
+	printf '\033[2J\033[H'
+	echo "The MIDI player did not start in 15 s. It tries again every 2 s."
+	echo "All the messages: ssh root@<console> journalctl -b"
+	echo
+	echo "--- player"
+	journalctl -b -u player -o cat -n 12 --no-pager
+	echo
+	echo "--- errors of the system"
+	journalctl -b -p err -o cat -n 8 --no-pager
+} 2>&1 | cut -c 1-79 >/dev/tty1
