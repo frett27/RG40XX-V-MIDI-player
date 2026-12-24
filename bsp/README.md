@@ -18,7 +18,7 @@ System image that starts the console directly into `player`. The base image star
 
 ## Our console
 
-Read over SSH from muOS on 2026-12-24.
+Read on the console on 2026-12-24.
 
 | Item | Value | Source |
 | --- | --- | --- |
@@ -26,18 +26,6 @@ Read over SSH from muOS on 2026-12-24.
 | Panel | Version 1 | `lcd_type=old` in `/proc/cmdline`, and the screen works with this device tree |
 
 Armbian only has the LPDDR3 board, so `userpatches/` changes two things: the memory settings of the bootloader, taken from U-Boot's `anbernic_rg35xx_h700_defconfig`, and the panel version. If the screen stays dark, set `fdtfile=sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb` in `/boot/armbianEnv.txt`.
-
-## muOS, the test bench
-
-Found on 2026-12-24 with muOS 2606.0, kernel 4.9.170. The steps to run `player` there are in [README.md](../README.md#test-on-the-console-under-muos).
-
-| Subject | Fact | Consequence |
-| --- | --- | --- |
-| Display | No `/dev/dri`. Mali driver r20p0 (`/dev/mali0`, `libEGL.so.1`), which draws on `/dev/fb0` | Handled in [egui-mali](../egui-mali/README.md) |
-| Library | No `libgbm` | `player` loads it only if it is there |
-| Buttons | One device, `muOS-Keys`. The D-pad is a joystick hat. A is code 304 and B is 305, the reverse of the Armbian device tree | Handled in `src/buttons.rs` |
-| Idle | After 120 s without a button, the processor goes to `powersave`, 288 MHz | Too slow for the synth: 240 dropouts in the 3 s of `demo`, none at the normal setting. The launcher moves the counter `/run/muos/input_activity` to prevent it |
-| Sound | PipeWire, 44.1 kHz, 256 frames | A paused program that still has a sound stream blocks everyone: about 660 dropouts per second. The launcher disconnects the menu's stream |
 
 ## Build
 
@@ -51,13 +39,13 @@ The image is written to `output/images/` in the Armbian folder.
 
 ## Rules
 
-- Never write to the muOS card. Use a separate microSD card.
+- Never write to the card of the original system. Use a separate microSD card.
 - Check the target with `lsblk` before writing any image.
 - Keep only our changes in this folder, not a copy of Armbian.
 
 ## Steps
 
-1. **Identify the console** from muOS over SSH: RAM type and panel version. *Done, see [Our console](#our-console).*
+1. **Identify the console**: RAM type and panel version. *Done, see [Our console](#our-console).*
 2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons. *Done on 2026-12-24: all work, sound and buttons tried by the user.*
 3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`. *Done on 2026-12-24: the DOREMiDi adapter is detected, and MIDI files play to it.*
 4. **Add our layer**: see [Image with `player`](#image-with-player). *Same content installed over SSH on the base image: `player` starts alone after a restart. The complete image is not started yet.*

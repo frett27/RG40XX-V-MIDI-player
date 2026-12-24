@@ -31,7 +31,7 @@ size=$(stat -Lc %s "$image")
 echo "This card will be erased:"
 lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL,TRAN "$disk"
 if lsblk -no PARTLABEL "$disk" | grep -qx boot-resource; then
-	echo "WARNING: this is a muOS card. Go on only if it is not the one you use in the console."
+	echo "WARNING: this looks like the card of the original system. Go on only if it is not the one you use in the console."
 fi
 read -r -p "Type yes to erase it: " answer
 [ "$answer" = yes ] || stop "not confirmed"

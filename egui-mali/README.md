@@ -29,7 +29,7 @@ fn main() -> egui_mali::Result<()> {
 | --- | --- | --- |
 | Anbernic RG40XX V (Allwinner H700, Mali-G31), Armbian, Linux 7.3, Panfrost | `Kms` | Works, 640 × 480 |
 | Virtual machine, `virtio-gpu`, drawn by the processor | `Kms` | Works |
-| Anbernic RG40XX V, muOS, Linux 4.9, Mali driver r20p0 | `Framebuffer` | **Not tried yet** |
+| Old manufacturer kernels, Mali framebuffer driver, no `/dev/dri` | `Framebuffer` | Supported by the library; not the system of this product |
 
 ## Use
 

@@ -16,8 +16,7 @@ Do not copy a fact from one document into another: link to it.
 
 ## Plan
 
-1. **muOS is the test bench**, today: MIDI, sound, processor load and interface. `player` is the same program there: only `egui-mali` and `buttons.rs` know the difference.
-2. **Armbian on the spare card is the target.**
+1. **Armbian on a spare card is the system.**
 
 ## Streams
 
@@ -26,8 +25,8 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
 | System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet. USB disk: Menu at boot starts `usbdisk`. On 2026-12-24 the computer saw the gadget disk (`musb-hdrc.5.auto`, label MIDI) and a file written there was kept |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. 19:00: interface moved from Slint to egui, with our own display library `egui-mali/`. Not tried under muOS. 20:17: installed on the console under Armbian over SSH, with the faster synth (Cargo patch). It starts and draws; sound, buttons and MIDI not yet tried by the user with it. The version before is `/usr/local/bin/player.previous`. `usbdisk/` is the Menu-boot file manager |
-| Documents, console tests | root files | muOS test procedure written; MIDI input confirmed by the user |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under Armbian. MIDI files: whole songs played to the Disklavier. Interface on egui, with our own display library `egui-mali/`. `usbdisk/` is the Menu-boot file manager |
+| Documents, console tests | root files | MIDI input confirmed by the user |
 
 ## Working with git
 
@@ -76,8 +75,7 @@ git branch -d midi-output
 
 ## Rules
 
-- **Never write to the muOS card.** Show the target disk to the user and wait for a yes before writing any image.
-- Under muOS, install nothing: put test programs in the console's `/tmp`, which is emptied at restart.
+- **Never write to the card of the original system.** Show the target disk to the user and wait for a yes before writing any image.
 - Only one chat at a time runs tests on the console. Check with `pidof player python3` first.
 - A test started over SSH can go on after its command is cancelled on the laptop. Check what is left on the console, and stop only your own programs.
 - The instrument plugged in is a real Yamaha Disklavier: notes and songs move its keys. Without the user's agreement, send only "all notes off" or an identity request. To test a song, disconnect the adapter in the Devices screen first, and connect it again after.

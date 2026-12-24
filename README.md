@@ -48,7 +48,7 @@ Download, write the card, play. No Wi-Fi is needed.
 sha256sum -c SHA256SUMS
 ```
 
-3. Write a spare microSD card, **not the muOS card**. The card is erased. Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/), the tool of the Raspberry Pi Foundation. It runs on Windows, macOS and Linux, and it can write the `.img.xz` file as it is.
+3. Write a spare microSD card, **not the card of the original system**. The card is erased. Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/), the tool of the Raspberry Pi Foundation. It runs on Windows, macOS and Linux, and it can write the `.img.xz` file as it is.
    1. Install Imager, then open it.
    2. If it asks for a device, choose **No filtering**, or any Raspberry Pi: this console is not a Raspberry Pi.
    3. In the OS list, choose **Use custom**, then `rg40xxv-player.img.xz`.
@@ -212,32 +212,6 @@ player/select-aria-midi.py ~/Téléchargements/aria-midi-v1-ext midi
 - Result: 2,897 pieces of 86 composers, 47 MB. The output folder must not exist yet.
 - The files are transcriptions of recordings, made by a program, and so are their titles: some are wrong.
 - The dataset is under CC BY-NC-SA 4.0: no commercial use, and its licence must stay with the files. This is why `midi/` is not in git.
-
-## Test on the console under muOS
-
-The same build of `player` runs under muOS, where it draws through the Mali driver of the system. This has not been tried since the interface moved to egui: the last version that was tried there is commit `22efa69`. Nothing is installed: the files go to the console's `/tmp`, which is emptied at restart.
-
-Turn SSH on in the muOS web services, then, with the address of the console:
-
-```bash
-cd player
-export CONSOLE=root@CONSOLE_ADDRESS
-cross build --release --target aarch64-unknown-linux-gnu
-ssh $CONSOLE 'cat > /tmp/player && chmod +x /tmp/player' < target/aarch64-unknown-linux-gnu/release/player
-ssh $CONSOLE 'cat > /tmp/muos-gui.sh && chmod +x /tmp/muos-gui.sh' < muos-gui.sh
-tar -C ../midi -cf - . | ssh $CONSOLE 'mkdir -p /tmp/midi && tar -C /tmp/midi -xf -'
-
-ssh $CONSOLE 'setsid /tmp/muos-gui.sh > /tmp/gui.log 2>&1 < /dev/null &'   # start
-ssh $CONSOLE killall player                                              # stop, back to the menu
-```
-
-- Always start the interface with `muos-gui.sh`: it pauses the muOS menu and its sound, and keeps the console awake. The console does not go to sleep until the interface is stopped.
-- For `list`, `demo` and `listen`, run `/tmp/player` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
-- `/tmp/gui.log` shows the audio dropouts.
-- `cat /proc/asound/card3/midi0` counts the MIDI bytes sent (`Tx`) and received (`Rx`). A note is 6 bytes, the safety sequence 240.
-- Picture of the screen: `/opt/muos/frontend/mufbset -g /tmp/shot.png`, on the console.
-
-What muOS does differently is explained in [bsp/README.md](bsp/README.md#muos-the-test-bench).
 
 ## Datasheets
 

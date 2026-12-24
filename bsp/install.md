@@ -9,7 +9,7 @@ From nothing to a console started on our system. The versions, and the reasons f
 | Item | Detail |
 | --- | --- |
 | Console | RG40XX V with **LPDDR4** memory. The image does not suit an LPDDR3 unit: see [Check the memory type](#check-the-memory-type) |
-| microSD card | 4 GB or more, **not the muOS card**. It is erased |
+| microSD card | 4 GB or more, **not the card of the original system**. It is erased |
 | USB card reader | Plugged directly into the computer if possible: behind a USB 3 dock, our first reader could not read the card |
 | Wi-Fi | WPA2 network with a password. The console has no keyboard, so its network is put in the image |
 
@@ -30,7 +30,7 @@ docker run --rm hello-world         # must work without sudo
 
 ### Check the memory type
 
-Under muOS, turn on **Secure Shell** in the Web Services screen, then:
+On a console that still has its original system and SSH, then:
 
 ```bash
 ssh root@<console> 'od -An -tx1 /proc/device-tree/dram/dram_type'
@@ -89,11 +89,11 @@ Then:
 sudo bsp/write-card.sh ~/.cache/rg40xxv-bsp/card.img /dev/sda
 ```
 
-The script shows the card, waits for `yes`, writes it, and reads it again to check it. It refuses the internal disks. It cannot know which muOS card you use: **check that yours is not in the reader**. Take the card out only after `DONE`.
+The script shows the card, waits for `yes`, writes it, and reads it again to check it. It refuses the internal disks. It cannot know which card is the original system: **check that yours is not in the reader**. Take the card out only after `DONE`.
 
 ## 5. Start the console
 
-1. Turn the console off, and take the muOS card out of slot 1.
+1. Turn the console off, and take the original card out of slot 1.
 2. Put the new card in slot 1, and turn the console on. The first start takes longer, because the system grows to the size of the card.
 3. Find its address in the list of devices of the router, then connect. With the base image, the password is `1234`, and Armbian asks for a new one at the first login. The image with `player` only accepts your SSH key.
 
@@ -101,7 +101,7 @@ The script shows the card, waits for `yes`, writes it, and reads it again to che
 ssh root@<console>
 ```
 
-To go back to muOS, turn the console off and put the muOS card back in slot 1.
+To go back to the original system, turn the console off and put the original card back in slot 1.
 
 ## Problems
 
@@ -111,7 +111,7 @@ To go back to muOS, turn the console off and put the muOS card back in slot 1.
 | Build stops on `Failed to apply 1 patches` | The kernel is not the one the patches were made for | Check that the configuration still fixes the kernel version |
 | The reader appears in `lsusb`, but the card not in `lsblk` | Dock, reader or card | Put the card in again, plug the reader directly into the computer, try another reader |
 | The screen shows a login prompt | This is the base image, without `player` | Use the [image with `player`](README.md#image-with-player) |
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` from `ssh` | The console has the same address under muOS and Armbian, but another key | `ssh-keygen -R <console>`, then connect again |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` from `ssh` | The console has the same address as before, but another key | `ssh-keygen -R <console>`, then connect again |
 | The start-up picture is replaced by text after 15 s | `player` does not start: the text says why | See [the logs](README.md#start-up-picture-and-logs) |
 | Dark screen, but the console is on the Wi-Fi | Other panel version | Over SSH, change `fdtfile` as described in [Our console](README.md#our-console), then restart |
-| Dark screen and no Wi-Fi after 5 minutes | The bootloader does not start: memory type or settings | Go back to muOS and check the memory type |
+| Dark screen and no Wi-Fi after 5 minutes | The bootloader does not start: memory type or settings | Put the original card back and check the memory type |
