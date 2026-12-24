@@ -33,8 +33,8 @@ Found on 2026-12-24 with muOS 2606.0, kernel 4.9.170. The steps to run `player` 
 
 | Subject | Fact | Consequence |
 | --- | --- | --- |
-| Display | No `/dev/dri`. Mali driver r20p0 (`/dev/mali0`, `libEGL.so.1`), which draws on `/dev/fb0` | `player` has a display for it, `src/fbdev.rs`, built with `--cfg muos` |
-| Library | No `libgbm` | The normal ARM64 build does not start |
+| Display | No `/dev/dri`. Mali driver r20p0 (`/dev/mali0`, `libEGL.so.1`), which draws on `/dev/fb0` | Handled in [egui-mali](../egui-mali/README.md) |
+| Library | No `libgbm` | `player` loads it only if it is there |
 | Buttons | One device, `muOS-Keys`. The D-pad is a joystick hat. A is code 304 and B is 305, the reverse of the Armbian device tree | Handled in `src/buttons.rs` |
 | Idle | After 120 s without a button, the processor goes to `powersave`, 288 MHz | Too slow for the synth: 240 dropouts in the 3 s of `demo`, none at the normal setting. The launcher moves the counter `/run/muos/input_activity` to prevent it |
 | Sound | PipeWire, 44.1 kHz, 256 frames | A paused program that still has a sound stream blocks everyone: about 660 dropouts per second. The launcher disconnects the menu's stream |
@@ -69,7 +69,7 @@ The image is written to `output/images/` in the Armbian folder.
 
 | Part | Content |
 | --- | --- |
-| `/usr/local/bin/player` | Normal ARM64 build |
+| `/usr/local/bin/player` | ARM64 build |
 | Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
 | `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
 | `player.service` | Starts `player` at power-on, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
@@ -98,7 +98,7 @@ ssh root@<console> 'cat > /usr/local/bin/player.new && chmod +x /usr/local/bin/p
 
 Its messages are in `journalctl -u player`.
 
-The console also has an HDMI output. If the interface goes to the wrong screen, `SLINT_DRM_OUTPUT=list player gui` shows the names, and `SLINT_DRM_OUTPUT=<name>` chooses one.
+The console also has an HDMI output. If the interface goes to the wrong screen, set `PLAYER_OUTPUT` to the name of the output, for example `DPI-1`. The names are in `/sys/class/drm/`, after `card0-`.
 
 ## Start-up picture and logs
 

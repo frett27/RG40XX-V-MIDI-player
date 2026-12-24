@@ -14,12 +14,12 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
-FONTS = HERE / "../player/ui/fonts"
+FONTS = HERE / "../player/fonts"
 RAW = HERE / "userpatches/overlay/player/usr/local/share/player/splash.raw"
 SIZE = (640, 480)
 SMOOTH = 4
 
-# The colours of the interface, see player/ui/main.slint.
+# The colours of the interface, see player/src/screens.rs.
 BACKGROUND, WHITE, DIM, ACCENT = "#11141a", "#e8ecf2", "#8b95a5", "#35c2a5"
 
 

@@ -1,11 +1,14 @@
 //! Buttons of the console, through the Linux input devices.
 //!
 //! The codes are those of the console's device tree. The gamepad and the
-//! volume keys are two separate devices.
+//! volume keys are two separate devices. muOS, used for tests, has its own device
+//! with other codes.
 
 use std::thread;
 
 use evdev::{AbsoluteAxisCode, Device, EventSummary, KeyCode};
+
+const MUOS_GAMEPAD: &str = "muOS-Keys";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -31,27 +34,35 @@ pub enum Button {
 /// Call `on_button` for each press (`true`) and release (`false`), from one
 /// thread per device. Returns the names of the devices found.
 pub fn watch(on_button: impl Fn(Button, bool) + Clone + Send + 'static) -> Vec<String> {
-    let mut names = Vec::new();
-    for (_, mut device) in evdev::enumerate() {
-        let is_ours = device.supported_keys().is_some_and(|keys| {
+    let is_ours = |device: &Device| {
+        device.supported_keys().is_some_and(|keys| {
             keys.contains(KeyCode::BTN_SOUTH) || keys.contains(KeyCode::KEY_VOLUMEUP)
-        });
-        if !is_ours {
-            continue;
-        }
+        })
+    };
+    let devices: Vec<Device> = evdev::enumerate()
+        .map(|(_, device)| device)
+        .filter(is_ours)
+        .collect();
+    let is_muos = devices
+        .iter()
+        .any(|device| device.name() == Some(MUOS_GAMEPAD));
+
+    let mut names = Vec::new();
+    for mut device in devices {
         // The muOS menu still runs behind us: it must not see the buttons.
-        #[cfg(muos)]
-        if let Err(error) = device.grab() {
-            eprintln!("Buttons shared with muOS: {error}");
+        if is_muos {
+            if let Err(error) = device.grab() {
+                eprintln!("Buttons shared with muOS: {error}");
+            }
         }
         names.push(device.name().unwrap_or("unnamed").to_string());
         let on_button = on_button.clone();
-        thread::spawn(move || read(&mut device, &on_button));
+        thread::spawn(move || read(&mut device, is_muos, &on_button));
     }
     names
 }
 
-fn read(device: &mut Device, on_button: &impl Fn(Button, bool)) {
+fn read(device: &mut Device, is_muos: bool, on_button: &impl Fn(Button, bool)) {
     loop {
         let events = match device.fetch_events() {
             Ok(events) => events,
@@ -73,7 +84,7 @@ fn read(device: &mut Device, on_button: &impl Fn(Button, bool)) {
                 }
                 _ => continue,
             };
-            let Some(button) = button(code) else {
+            let Some(button) = button(code, is_muos) else {
                 continue;
             };
             // 2 is the automatic repeat of a held key, useful for the volume only.
@@ -93,15 +104,15 @@ fn hat(axis: AbsoluteAxisCode) -> Option<(Button, Button)> {
     }
 }
 
-fn button(code: KeyCode) -> Option<Button> {
+fn button(code: KeyCode, is_muos: bool) -> Option<Button> {
     Some(match code {
         KeyCode::BTN_DPAD_UP => Button::Up,
         KeyCode::BTN_DPAD_DOWN => Button::Down,
         KeyCode::BTN_DPAD_LEFT => Button::Left,
         KeyCode::BTN_DPAD_RIGHT => Button::Right,
         // muOS has its own codes for these two.
-        KeyCode::BTN_EAST if cfg!(muos) => Button::B,
-        KeyCode::BTN_SOUTH if cfg!(muos) => Button::A,
+        KeyCode::BTN_EAST if is_muos => Button::B,
+        KeyCode::BTN_SOUTH if is_muos => Button::A,
         KeyCode::BTN_EAST => Button::A,
         KeyCode::BTN_SOUTH => Button::B,
         KeyCode::BTN_NORTH => Button::X,
