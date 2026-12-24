@@ -25,6 +25,18 @@ Read over SSH from muOS on 2026-12-24.
 
 Armbian only has the LPDDR3 board, so `userpatches/` changes two things: the memory settings of the bootloader, taken from U-Boot's `anbernic_rg35xx_h700_defconfig`, and the panel version. If the screen stays dark, set `fdtfile=sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb` in `/boot/armbianEnv.txt`.
 
+## muOS, the test bench
+
+Found on 2026-12-24 with muOS 2606.0, kernel 4.9.170. The steps to run `player` there are in [README.md](../README.md#test-on-the-console-under-muos).
+
+| Subject | Fact | Consequence |
+| --- | --- | --- |
+| Display | No `/dev/dri`. Mali driver r20p0 (`/dev/mali0`, `libEGL.so.1`), which draws on `/dev/fb0` | `player` has a display for it, `src/fbdev.rs`, built with `--cfg muos` |
+| Library | No `libgbm` | The normal ARM64 build does not start |
+| Buttons | One device, `muOS-Keys`. The D-pad is a joystick hat. A is code 304 and B is 305, the reverse of the Armbian device tree | Handled in `src/buttons.rs` |
+| Idle | After 120 s without a button, the processor goes to `powersave`, 288 MHz | Too slow for the synth: 240 dropouts in the 3 s of `demo`, none at the normal setting. The launcher moves the counter `/run/muos/input_activity` to prevent it |
+| Sound | PipeWire, 44.1 kHz, 256 frames | A paused program that still has a sound stream blocks everyone: about 660 dropouts per second. The launcher disconnects the menu's stream |
+
 ## Build
 
 From a checkout of Armbian at the starting commit, outside this repository:

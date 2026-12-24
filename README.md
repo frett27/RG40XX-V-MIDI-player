@@ -2,7 +2,7 @@
 
 Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with the sound played on its internal speaker.
 
-**Status:** `player` plays incoming MIDI notes and has a GPU-drawn interface, both tested on the laptop. On the console, its command-line part runs under muOS and opens the MIDI adapter; the interface needs the system of `bsp/`, whose first image is being built. There is no MIDI output yet.
+**Status:** `player` plays incoming MIDI notes and has a GPU-drawn interface, both tested on the laptop. Both also run on the console under muOS, for tests. The final system is the one of `bsp/`, whose first image is being built. There is no MIDI output yet.
 
 ## Documentation
 
@@ -67,6 +67,31 @@ cargo run --release -- listen --port virtual
 aplaymidi -l                    # in another terminal: find "Virtual RawMIDI"
 aplaymidi -p 128:0 song.mid     # with the port number found above
 ```
+
+## Test on the console under muOS
+
+muOS needs its own build of `player`, which draws through its Mali driver. The build for the final system does not start there. Nothing is installed: the files go to the console's `/tmp`, which is emptied at restart.
+
+Turn SSH on in the muOS web services, then, with the address of the console:
+
+```bash
+cd player
+export CONSOLE=root@CONSOLE_ADDRESS
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg muos" \
+    cross build --release --target aarch64-unknown-linux-gnu --target-dir target/muos
+ssh $CONSOLE 'cat > /tmp/player-muos && chmod +x /tmp/player-muos' < target/muos/aarch64-unknown-linux-gnu/release/player
+ssh $CONSOLE 'cat > /tmp/muos-gui.sh && chmod +x /tmp/muos-gui.sh' < muos-gui.sh
+
+ssh $CONSOLE 'setsid /tmp/muos-gui.sh > /tmp/gui.log 2>&1 < /dev/null &'   # start
+ssh $CONSOLE killall player-muos                                         # stop, back to the menu
+```
+
+- Always start the interface with `muos-gui.sh`: it pauses the muOS menu and its sound, and keeps the console awake. The console does not go to sleep until the interface is stopped.
+- For `list`, `demo` and `listen`, run `/tmp/player-muos` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
+- `/tmp/gui.log` shows the audio dropouts.
+- Picture of the screen: `/opt/muos/frontend/mufbset -g /tmp/shot.png`, on the console.
+
+What muOS does differently is explained in [bsp/README.md](bsp/README.md#muos-the-test-bench).
 
 ## Datasheets
 
