@@ -1,0 +1,16 @@
+[Unit]
+Description=Leave the card and the processor to player until its first image
+# Never more than 15 s: SSH must work even if `player` does not.
+DefaultDependencies=no
+After=local-fs.target
+Before=armbian-zram-config.service systemd-networkd.service systemd-resolved.service systemd-timesyncd.service basic.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/timeout 15 sh -c 'until [ -e /run/player-drawn ]; do sleep 0.1; done'
+
+[Install]
+WantedBy=sysinit.target

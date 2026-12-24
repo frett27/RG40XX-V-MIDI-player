@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the Wi-Fi chip again if it failed
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wifi-recovery
+
+[Install]
+WantedBy=multi-user.target
