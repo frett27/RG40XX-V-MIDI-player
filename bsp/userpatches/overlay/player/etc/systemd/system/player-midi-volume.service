@@ -1,0 +1,15 @@
+[Unit]
+Description=Mount the MIDI library
+DefaultDependencies=no
+After=local-fs.target
+Before=player.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/player-midi-volume mount
+
+[Install]
+WantedBy=sysinit.target
