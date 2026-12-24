@@ -44,7 +44,14 @@ pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Er
     let devices = buttons::watch(move |button, down| {
         let _ = button_events.send(Event::Button(button, down));
     });
-    println!("Buttons: {}", if devices.is_empty() { "none".into() } else { devices.join(", ") });
+    println!(
+        "Buttons: {}",
+        if devices.is_empty() {
+            "none".into()
+        } else {
+            devices.join(", ")
+        }
+    );
     forward_keyboard(&window, events.clone());
 
     let app = App::new(commands, events);
@@ -117,7 +124,10 @@ fn draw(window: &MainWindow, view: &View) {
         &window.get_pads(),
         PADS.iter().map(|(button, label, _)| Pad {
             button: (*label).into(),
-            note: pad_key(*button, view.octave).map(note_name).unwrap_or_default().into(),
+            note: pad_key(*button, view.octave)
+                .map(note_name)
+                .unwrap_or_default()
+                .into(),
             down: view.held.iter().any(|(held, _)| held == button),
         }),
     );
@@ -127,9 +137,16 @@ fn draw(window: &MainWindow, view: &View) {
     for key in PIANO {
         // The lowest channel that holds the key gives its colour.
         let channels = view.notes[usize::from(key)];
-        let channel = if channels == 0 { 0 } else { channels.trailing_zeros() as i32 + 1 };
+        let channel = if channels == 0 {
+            0
+        } else {
+            channels.trailing_zeros() as i32 + 1
+        };
         if matches!(key % 12, 1 | 3 | 6 | 8 | 10) {
-            black.push(BlackKey { position: white.len() as i32, channel });
+            black.push(BlackKey {
+                position: white.len() as i32,
+                channel,
+            });
         } else {
             white.push(channel);
         }
@@ -230,7 +247,10 @@ fn keyboard_button(key: char) -> Option<Button> {
         (Key::Escape, Button::Menu),
         (Key::Return, Button::A),
     ];
-    if let Some((_, button)) = arrows.into_iter().find(|(arrow, _)| char::from(*arrow) == key) {
+    if let Some((_, button)) = arrows
+        .into_iter()
+        .find(|(arrow, _)| char::from(*arrow) == key)
+    {
         return Some(button);
     }
     Some(match key.to_ascii_lowercase() {
