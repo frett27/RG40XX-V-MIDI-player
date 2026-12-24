@@ -111,15 +111,16 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | --- | --- | --- |
 | SND-1 | Play the notes received from the device on the internal speaker. | 1 |
 | SND-2 | Also play the notes sent by the console, from the buttons or a `.mid` file. | 1 |
-| SND-3 | Set the volume with the volume keys, and mute the synth without stopping MIDI. | 1 |
+| SND-3 | Set the volume with the volume keys, and mute the synth without stopping MIDI. A muted synth uses no processor time. | 1 |
 | SND-4 | Follow Program Change: each channel plays its own instrument (General MIDI). | 1 |
 | SND-5 | Play in the headphones when they are plugged in, with the speaker off. | 1 |
 | SND-6 | Work without any MIDI device plugged in: the buttons play the synth. | 1 |
 | SND-7 | "All notes off" (CTL-2) also silences the synth. | 1 |
 | SND-8 | Choose another SoundFont (`.sf2`) from the card. | 2 |
+| SND-9 | Mute the synth when a device with a MIDI output is connected, and turn it on again when the device goes away. Select changes this until the next start. | 1 |
 
 - The speaker is small, so low notes will be weak. The notes 36 to 51 of the coil board are 65 to 156 Hz; a transpose setting for the synth only may be needed after listening tests.
-- If the instrument also makes its own sound, both are heard. SND-3 is there for that case.
+- SND-9 is a decision of the user: the instrument makes its own sound, and the processor is kept for MIDI. SND-1 and SND-2 therefore need Select when a device is connected.
 
 ### Control
 
@@ -241,7 +242,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 
 | # | Question | Assumption used here |
 | --- | --- | --- |
-| 1 | Should the speaker play the notes sent by the console as well as those received? | Yes, both, with a mute |
+| 1 | Should the speaker play the notes sent by the console as well as those received? | Decided: only without a device, or after Select (SND-9) |
 | 2 | Is the DOREMiDi adapter an MTU-10? The instrument behind it is a **Yamaha Disklavier**, a piano whose keys and pedals move | MTU-10 |
 | 3 | Is the panel version 1? (the RAM is LPDDR4) | Version 1, from `lcd_type=old` |
 | 4 | Is a second microSD card available for the BSP? | Yes, confirmed |

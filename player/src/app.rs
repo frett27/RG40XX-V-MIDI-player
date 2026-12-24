@@ -136,6 +136,10 @@ pub struct App {
     song_parser: Parser,
     /// Off once the user has disconnected the device by hand.
     auto_connect: bool,
+    /// Mute, without and with a device to play on. An instrument makes its own
+    /// sound, and the synth takes a large part of the processor.
+    muted_alone: bool,
+    muted_with_device: bool,
 }
 
 impl App {
@@ -177,6 +181,8 @@ impl App {
             song_number: 0,
             song_parser: Parser::default(),
             auto_connect: true,
+            muted_alone: false,
+            muted_with_device: true,
         }
     }
 
@@ -238,8 +244,9 @@ impl App {
             Button::L1 => self.change_screen(SCREENS.len() - 1),
             Button::R1 => self.change_screen(1),
             Button::Select => {
-                self.view.muted = !self.view.muted;
-                self.send_gain();
+                let muted = self.mute_choice();
+                *muted = !*muted;
+                self.apply_mute();
             }
             Button::Menu => {
                 self.stop_song();
@@ -499,6 +506,20 @@ impl App {
         self.view.notes = [0; 128];
     }
 
+    fn mute_choice(&mut self) -> &mut bool {
+        if self.output.is_some() {
+            &mut self.muted_with_device
+        } else {
+            &mut self.muted_alone
+        }
+    }
+
+    /// To call when the output or the choice of the user changes.
+    fn apply_mute(&mut self) {
+        self.view.muted = *self.mute_choice();
+        self.send_gain();
+    }
+
     fn send_gain(&self) {
         let volume = if self.view.muted { 0 } else { self.view.volume };
         // Squared, because loudness is not heard linearly.
@@ -546,6 +567,7 @@ impl App {
                 self.view.error = Some(format!("{}: {error}", device.name));
             }
         }
+        self.apply_mute();
     }
 
     fn open(&mut self, device: &Device) -> Result<(), alsa::Error> {
@@ -581,6 +603,7 @@ impl App {
             self.output = None;
             self.input = None;
             self.silence();
+            self.apply_mute();
         }
     }
 
@@ -819,6 +842,27 @@ mod tests {
             .collect();
         assert_eq!(volumes[0], 0.0);
         assert!((volumes[1] - 0.64).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_synth_is_off_with_a_device_unless_select_is_pressed() {
+        let (mut app, _commands) = app();
+        let device = Received::default();
+        let plug = |app: &mut App| {
+            app.output = Some(device.output());
+            app.view.connected = Some("hw:1,0,0".into());
+            app.apply_mute();
+        };
+        plug(&mut app);
+        assert!(app.view.muted);
+        app.disconnect();
+        assert!(!app.view.muted);
+        plug(&mut app);
+        app.press(Button::Select);
+        assert!(!app.view.muted);
+        app.disconnect();
+        plug(&mut app);
+        assert!(!app.view.muted);
     }
 
     #[test]

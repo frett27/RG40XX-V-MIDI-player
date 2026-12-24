@@ -73,7 +73,7 @@ aplaymidi -p 128:0 song.mid     # with the port number found above
 
 ## MIDI files
 
-The Files screen shows the `.mid` files and the folders of `/var/lib/player/midi`, or of the folder given with `--files`. A song goes to the connected instrument and to the speaker.
+The Files screen shows the `.mid` files and the folders of `/var/lib/player/midi`, or of the folder given with `--files`. A song goes to the connected instrument, or to the speaker when there is none. With an instrument connected, Select turns the speaker on.
 
 The piano library comes from the [Aria-MIDI](https://github.com/loubbrad/aria-midi) dataset, "ext" version, which has 933,178 entries. This script takes the best recording of each classical piece found several times, and sorts them by composer, in a few seconds:
 
