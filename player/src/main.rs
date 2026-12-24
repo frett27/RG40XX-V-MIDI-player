@@ -8,6 +8,7 @@ mod files;
 mod gui;
 mod message;
 mod midi;
+mod realtime;
 mod song;
 mod sound;
 

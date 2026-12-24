@@ -3124,6 +3124,7 @@ dependencies = [
  "evdev",
  "fluidsynth-rs",
  "khronos-egl",
+ "libc",
  "libloading",
  "midly",
  "signal-hook",

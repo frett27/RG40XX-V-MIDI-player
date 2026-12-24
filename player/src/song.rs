@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 use midly::{MetaMessage, Smf, Timing, TrackEventKind};
 
+use crate::realtime;
+
 /// Time left to the last notes to fade.
 const TAIL: Duration = Duration::from_secs(1);
 
@@ -107,6 +109,7 @@ impl Playback {
     pub fn start(song: Song, tempo: u8, mut report: impl FnMut(Report) + Send + 'static) -> Self {
         let (control, orders) = mpsc::channel();
         let thread = thread::spawn(move || {
+            realtime::prioritize();
             let is_finished = play(&song, tempo, &orders, &mut report);
             report(Report::Release);
             if is_finished {

@@ -62,6 +62,8 @@ cd ~/.cache/rg40xxv-bsp/armbian-build
 
 The kernel is compiled, which took about 30 minutes on 8 cores. The image is the `.img` file in `output/images/`. **If there is no such file, the build failed**: the cause is near the end of the messages, marked `💥`.
 
+This image does not contain the application. For the one that does, see [Image with `player`](README.md#image-with-player).
+
 ## 3. Add the Wi-Fi network
 
 From the folder of this repository:

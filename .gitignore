@@ -10,3 +10,6 @@
 
 # Music, chosen by player/select-aria-midi.py. Not ours: CC BY-NC-SA 4.0
 /midi/
+
+# What build-player-image.sh puts in the image: program, music, SSH key
+/bsp/userpatches/overlay/payload/

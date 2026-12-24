@@ -11,6 +11,8 @@ use std::thread::{self, JoinHandle};
 
 use alsa::{card, ctl::Ctl, poll, rawmidi, Direction, Rawmidi};
 
+use crate::realtime;
+
 /// Longest time to notice that an `Input` is dropped.
 const STOP_CHECK_MS: i32 = 100;
 /// "Nothing to read yet", from Linux.
@@ -108,6 +110,7 @@ impl Input {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         let thread = thread::spawn(move || {
+            realtime::prioritize();
             let mut buffer = [0u8; 256];
             while !stopped.load(Ordering::Relaxed) {
                 if let Err(error) = poll::poll_all(&[&input], STOP_CHECK_MS) {
@@ -190,6 +193,7 @@ impl Output {
     ) -> Self {
         let (sender, to_send) = mpsc::channel();
         let thread = thread::spawn(move || {
+            realtime::prioritize();
             if let Err(error) = write(&mut writer, &to_send) {
                 eprintln!("MIDI output stopped: {error}");
                 on_lost();
