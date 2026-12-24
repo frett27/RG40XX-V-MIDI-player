@@ -5,7 +5,7 @@
 
 use std::thread;
 
-use evdev::{Device, EventSummary, KeyCode};
+use evdev::{AbsoluteAxisCode, Device, EventSummary, KeyCode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -38,6 +38,11 @@ pub fn watch(on_button: impl Fn(Button, bool) + Clone + Send + 'static) -> Vec<S
         if !is_ours {
             continue;
         }
+        // The muOS menu still runs behind us: it must not see the buttons.
+        #[cfg(muos)]
+        if let Err(error) = device.grab() {
+            eprintln!("Buttons shared with muOS: {error}");
+        }
         names.push(device.name().unwrap_or("unnamed").to_string());
         let on_button = on_button.clone();
         thread::spawn(move || read(&mut device, &on_button));
@@ -55,8 +60,17 @@ fn read(device: &mut Device, on_button: &impl Fn(Button, bool)) {
             }
         };
         for event in events {
-            let EventSummary::Key(_, code, value) = event.destructure() else {
-                continue;
+            let (code, value) = match event.destructure() {
+                EventSummary::Key(_, code, value) => (code, value),
+                // Under muOS, the directions are a joystick hat.
+                EventSummary::AbsoluteAxis(_, axis, value) => {
+                    if let Some((low, high)) = hat(axis) {
+                        on_button(low, value < 0);
+                        on_button(high, value > 0);
+                    }
+                    continue;
+                }
+                _ => continue,
             };
             let Some(button) = button(code) else {
                 continue;
@@ -70,12 +84,23 @@ fn read(device: &mut Device, on_button: &impl Fn(Button, bool)) {
     }
 }
 
+fn hat(axis: AbsoluteAxisCode) -> Option<(Button, Button)> {
+    match axis {
+        AbsoluteAxisCode::ABS_HAT0X => Some((Button::Left, Button::Right)),
+        AbsoluteAxisCode::ABS_HAT0Y => Some((Button::Up, Button::Down)),
+        _ => None,
+    }
+}
+
 fn button(code: KeyCode) -> Option<Button> {
     Some(match code {
         KeyCode::BTN_DPAD_UP => Button::Up,
         KeyCode::BTN_DPAD_DOWN => Button::Down,
         KeyCode::BTN_DPAD_LEFT => Button::Left,
         KeyCode::BTN_DPAD_RIGHT => Button::Right,
+        // muOS has its own codes for these two.
+        KeyCode::BTN_EAST if cfg!(muos) => Button::B,
+        KeyCode::BTN_SOUTH if cfg!(muos) => Button::A,
         KeyCode::BTN_EAST => Button::A,
         KeyCode::BTN_SOUTH => Button::B,
         KeyCode::BTN_NORTH => Button::X,

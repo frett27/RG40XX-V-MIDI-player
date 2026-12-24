@@ -2,6 +2,8 @@
 
 mod app;
 mod buttons;
+#[cfg(muos)]
+mod fbdev;
 mod gui;
 mod message;
 mod midi;
