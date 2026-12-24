@@ -77,6 +77,7 @@ The image is written to `output/images/` in the Armbian folder.
 | Start-up picture | Replaces the messages of Linux, see [Start-up picture and logs](#start-up-picture-and-logs) |
 | `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 5 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
 | Speaker | `player-mixer` sets its level. It replaces the script of Armbian, which fails because it uses control names that `amixer sset` does not know |
+| Processor speed | `schedutil` instead of `ondemand`, see [Processor speed](#processor-speed) |
 | Stick light | Off. Armbian shows a rainbow, which takes 17% of a core |
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
 | SSH | `root`, only with the key put in the image. No question at the first login |
@@ -124,6 +125,22 @@ The logs are on the card, and at most 30 s are lost in a power cut. Armbian keep
 | The start before | `journalctl -b -1` |
 
 If the console is not on the network, put its card in a Linux computer: `sudo journalctl -D <card>/var/log/journal`.
+
+## Processor speed
+
+Armbian starts with the `ondemand` setting. It looks at the load every 200 ms and otherwise stays at 480 MHz, too slow for the synth: a chord comes before the processor is fast. `schedutil` goes to full speed as soon as the sound thread, which has real-time priority, has work.
+
+Measured on 2026-12-24 with two of the densest pieces of the library (Chopin Op. 25 No. 10, Beethoven Op. 129), 45 s of each, twice:
+
+| Setting | Dropouts in 3 minutes |
+| --- | --- |
+| `ondemand` | 915 |
+| `performance` | 0 |
+| `schedutil` | 0 |
+
+`schedutil` is chosen because it slows down when nothing plays. It is set in `/etc/default/cpufrequtils`, read at each start.
+
+ALSA is not a cause: the sound device takes the format of `player` directly, so `plughw:0` converts nothing. `hw:0`, without this layer, saves 0.1% of a core out of 73%.
 
 ## Start-up time
 
