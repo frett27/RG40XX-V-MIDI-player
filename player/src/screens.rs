@@ -1,0 +1,624 @@
+//! What the 640 x 480 screen of the RG40XX V shows. This only draws the `View`
+//! it receives: the logic is in `app.rs`.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
+use egui::{
+    pos2, vec2, Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily,
+    FontId, Painter, Pos2, Rect, Stroke, StrokeKind,
+};
+
+use crate::app::{pad_key, Screen, Setting, View, PADS};
+use crate::message::note_name;
+use crate::sound;
+
+pub const WIDTH: f32 = 640.0;
+pub const HEIGHT: f32 = 480.0;
+
+const HEADER_HEIGHT: f32 = 46.0;
+const FOOTER_TOP: f32 = HEIGHT - 30.0;
+
+pub const BACKGROUND: Color32 = Color32::from_rgb(0x11, 0x14, 0x1a);
+const PANEL: Color32 = Color32::from_rgb(0x1b, 0x20, 0x29);
+const LINE: Color32 = Color32::from_rgb(0x2c, 0x34, 0x42);
+const TEXT: Color32 = Color32::from_rgb(0xe8, 0xec, 0xf2);
+const DIM: Color32 = Color32::from_rgb(0x8b, 0x95, 0xa5);
+const ACCENT: Color32 = Color32::from_rgb(0x35, 0xc2, 0xa5);
+const WARNING: Color32 = Color32::from_rgb(0xf0, 0xa0, 0x40);
+const WHITE_KEY: Color32 = Color32::from_rgb(0xd9, 0xde, 0xe6);
+const BLACK_KEY: Color32 = Color32::from_rgb(0x1a, 0x1d, 0x23);
+
+const BOLD: &str = "bold";
+
+/// Lines of the file list.
+const FILE_ROWS: usize = 8;
+/// First and last keys of the piano, A0 and C8, and its number of white keys.
+const PIANO: std::ops::RangeInclusive<u8> = 21..=108;
+const WHITE_KEYS: f32 = 52.0;
+
+/// To call once, before the first drawing.
+pub fn set_fonts(context: &Context) {
+    let mut fonts = FontDefinitions::empty();
+    let files: [(FontFamily, &str, &[u8]); 2] = [
+        (
+            FontFamily::Proportional,
+            "DejaVu Sans",
+            include_bytes!("../fonts/DejaVuSans.ttf"),
+        ),
+        (
+            FontFamily::Name(BOLD.into()),
+            "DejaVu Sans Bold",
+            include_bytes!("../fonts/DejaVuSans-Bold.ttf"),
+        ),
+    ];
+    for (family, name, data) in files {
+        let data = Arc::new(FontData::from_static(data));
+        fonts.font_data.insert(name.into(), data);
+        fonts.families.insert(family, vec![name.into()]);
+    }
+    // egui wants a font for this family, even if nothing uses it.
+    let monospace = vec!["DejaVu Sans".into()];
+    fonts.families.insert(FontFamily::Monospace, monospace);
+    context.set_fonts(fonts);
+}
+
+/// `gpu` is the line that names what draws.
+pub fn draw(painter: &Painter, view: &View, gpu: &str) {
+    painter.rect_filled(area(0.0, 0.0, WIDTH, HEIGHT), 0, BACKGROUND);
+    draw_header(painter, view);
+    match view.screen {
+        Screen::Devices => draw_devices(painter, view, gpu),
+        Screen::Monitor => draw_monitor(painter, view),
+        Screen::Play => draw_play(painter, view),
+        Screen::Files => draw_files(painter, view),
+        Screen::Settings => draw_settings(painter, view),
+    }
+    draw_footer(painter, view);
+}
+
+fn draw_header(painter: &Painter, view: &View) {
+    const MIDDLE: f32 = HEADER_HEIGHT / 2.0;
+    painter.rect_filled(area(0.0, 0.0, WIDTH, HEADER_HEIGHT), 0, PANEL);
+
+    let tabs = [
+        (Screen::Devices, "Devices"),
+        (Screen::Monitor, "Monitor"),
+        (Screen::Play, "Play"),
+        (Screen::Files, "Files"),
+        (Screen::Settings, "Settings"),
+    ];
+    for (index, (screen, title)) in tabs.into_iter().enumerate() {
+        let tab = area(50.0 + index as f32 * 88.0, 0.0, 84.0, HEADER_HEIGHT);
+        let is_active = screen == view.screen;
+        let style = if is_active {
+            bold(16.0, TEXT)
+        } else {
+            regular(16.0, DIM)
+        };
+        write(painter, tab.center(), Align2::CENTER_CENTER, title, style);
+        if is_active {
+            painter.rect_filled(tab.with_min_y(tab.max.y - 3.0), 0, ACCENT);
+        }
+    }
+    for (x, name) in [(12.0, "L1"), (490.0, "R1")] {
+        let keycap = area(x, MIDDLE - 11.0, 34.0, 22.0);
+        painter.rect_filled(keycap, 5, LINE);
+        let style = bold(13.0, DIM);
+        write(painter, keycap.center(), Align2::CENTER_CENTER, name, style);
+    }
+
+    if view.muted {
+        let right = pos2(WIDTH - 14.0, MIDDLE);
+        let style = bold(15.0, WARNING);
+        write(painter, right, Align2::RIGHT_CENTER, "MUTED", style);
+    } else {
+        for step in 0..10 {
+            let bar = area(539.0 + f32::from(step) * 9.0, MIDDLE - 9.0, 6.0, 18.0);
+            let color = if step < view.volume { ACCENT } else { LINE };
+            painter.rect_filled(bar, 2, color);
+        }
+    }
+}
+
+fn draw_footer(painter: &Painter, view: &View) {
+    painter.rect_filled(area(0.0, FOOTER_TOP, WIDTH, HEIGHT - FOOTER_TOP), 0, PANEL);
+    let middle = (FOOTER_TOP + HEIGHT) / 2.0;
+    let hint = match view.screen {
+        Screen::Devices => "A  connect / disconnect    Select  mute    Menu  all notes off",
+        Screen::Monitor => "Select  mute    Menu  all notes off",
+        Screen::Play => "L2 / R2  octave    Select  mute    Menu  all notes off",
+        Screen::Files => {
+            "A  open / play    B  back    Start  pause    L2 / R2  tempo    Menu  stop"
+        }
+        Screen::Settings => "D-pad  choose / change    Select  mute    Menu  all notes off",
+    };
+    let left = pos2(14.0, middle);
+    let hint = write(painter, left, Align2::LEFT_CENTER, hint, regular(13.0, DIM));
+
+    let (status, color) = match (&view.error, &view.sound) {
+        (Some(error), _) => (error.clone(), WARNING),
+        (None, sound::State::Failed(error)) => (format!("No sound: {error}"), WARNING),
+        (None, sound::State::Loading) => ("Loading the sounds".into(), DIM),
+        (None, sound::State::Ready) => return,
+    };
+    let right = pos2(WIDTH - 14.0, middle);
+    let width = right.x - hint.max.x - 12.0;
+    let style = regular(13.0, color);
+    write_within(painter, right, Align2::RIGHT_CENTER, &status, style, width);
+}
+
+fn draw_devices(painter: &Painter, view: &View, gpu: &str) {
+    if view.devices.is_empty() {
+        let lines = [
+            (234.0, "No MIDI device", regular(24.0, TEXT)),
+            (
+                267.0,
+                "Plug in the USB MIDI adapter. The Play screen works without it.",
+                regular(15.0, DIM),
+            ),
+        ];
+        for (y, text, style) in lines {
+            let center = pos2(WIDTH / 2.0, y);
+            write(painter, center, Align2::CENTER_CENTER, text, style);
+        }
+    }
+    for (index, device) in view.devices.iter().enumerate() {
+        let row = draw_row(painter, index, index == view.cursor);
+        let mut right = row.right_center();
+        if view.connected.as_ref() == Some(&device.id) {
+            let style = regular(15.0, ACCENT);
+            let written = write(painter, right, Align2::RIGHT_CENTER, "Connected", style);
+            right.x = written.min.x;
+        }
+        right.x -= 12.0;
+        let direction = match (device.has_input, device.has_output) {
+            (true, true) => "in + out",
+            (true, false) => "in",
+            _ => "out",
+        };
+        let style = regular(15.0, DIM);
+        let direction = write(painter, right, Align2::RIGHT_CENTER, direction, style);
+        let width = direction.min.x - 12.0 - row.min.x;
+        let (left, style) = (row.left_center(), regular(17.0, TEXT));
+        write_within(
+            painter,
+            left,
+            Align2::LEFT_CENTER,
+            &device.name,
+            style,
+            width,
+        );
+    }
+
+    let bottom = pos2(16.0, FOOTER_TOP - 10.0);
+    write(
+        painter,
+        bottom,
+        Align2::LEFT_BOTTOM,
+        gpu,
+        regular(12.0, DIM),
+    );
+}
+
+fn draw_settings(painter: &Painter, view: &View) {
+    let rows = [
+        (
+            Setting::Channel,
+            "Channel of the note buttons",
+            view.channel + 1,
+        ),
+        (
+            Setting::Velocity,
+            "Velocity of the note buttons",
+            view.velocity,
+        ),
+    ];
+    for (index, (setting, name, value)) in rows.into_iter().enumerate() {
+        let is_active = setting == view.setting;
+        let row = draw_row(painter, index, is_active);
+        let style = regular(17.0, TEXT);
+        write(painter, row.left_center(), Align2::LEFT_CENTER, name, style);
+        let style = bold(20.0, if is_active { ACCENT } else { TEXT });
+        let (right, value) = (row.right_center(), value.to_string());
+        write(painter, right, Align2::RIGHT_CENTER, &value, style);
+    }
+}
+
+/// A line of the devices or of the settings. Returns the place for its text.
+fn draw_row(painter: &Painter, index: usize, is_selected: bool) -> Rect {
+    let top = HEADER_HEIGHT + 16.0 + index as f32 * 60.0;
+    let row = area(16.0, top, WIDTH - 32.0, 52.0);
+    painter.rect(row, 8, PANEL, cursor(is_selected), StrokeKind::Inside);
+    row.shrink2(vec2(16.0, 0.0))
+}
+
+fn draw_monitor(painter: &Painter, view: &View) {
+    if view.log.is_empty() {
+        let top = pos2(WIDTH / 2.0, HEADER_HEIGHT + 120.0);
+        let (text, style) = ("Waiting for MIDI messages", regular(18.0, DIM));
+        write(painter, top, Align2::CENTER_TOP, text, style);
+    }
+    for (index, line) in view.log.iter().enumerate() {
+        let middle = HEADER_HEIGHT + 23.0 + index as f32 * 26.0;
+        if let Some(channel) = line.channel {
+            let badge = area(16.0, middle - 10.0, 30.0, 20.0);
+            painter.rect_filled(badge, 4, channel_color(channel, 0.95));
+            let (number, style) = ((channel + 1).to_string(), bold(13.0, BACKGROUND));
+            write(
+                painter,
+                badge.center(),
+                Align2::CENTER_CENTER,
+                &number,
+                style,
+            );
+        }
+        for (x, text, color) in [(60.0, line.kind, TEXT), (236.0, &line.detail[..], DIM)] {
+            let left = pos2(x, middle);
+            write(
+                painter,
+                left,
+                Align2::LEFT_CENTER,
+                text,
+                regular(15.0, color),
+            );
+        }
+    }
+    draw_piano(painter, &view.notes);
+}
+
+/// The eight note buttons, placed as on the console.
+fn draw_play(painter: &Painter, view: &View) {
+    const MIDDLE: f32 = HEADER_HEIGHT + 142.0;
+    let shifts = [
+        vec2(-76.0, 0.0),
+        vec2(0.0, 66.0),
+        vec2(0.0, -66.0),
+        vec2(76.0, 0.0),
+    ];
+    for (index, (button, label, _)) in PADS.into_iter().enumerate() {
+        let group = pos2(if index < 4 { 160.0 } else { 480.0 }, MIDDLE);
+        let center = group + shifts[index % 4];
+        let is_down = view.held.iter().any(|(held, _)| *held == button);
+        let [fill, border, note_color, label_color] = if is_down {
+            [ACCENT, ACCENT, BACKGROUND, BACKGROUND]
+        } else {
+            [PANEL, LINE, TEXT, DIM]
+        };
+        painter.circle(center, 37.0, fill, Stroke::new(2.0, border));
+        let note = pad_key(button, view.octave)
+            .map(note_name)
+            .unwrap_or_default();
+        let top = center - vec2(0.0, 24.0);
+        let style = bold(22.0, note_color);
+        write(painter, top, Align2::CENTER_TOP, &note, style);
+        let top = center + vec2(0.0, 8.0);
+        let style = regular(13.0, label_color);
+        write(painter, top, Align2::CENTER_TOP, label, style);
+    }
+
+    let lines = [
+        (152.0, "Octave".to_string(), regular(14.0, DIM)),
+        (176.0, view.octave.to_string(), bold(34.0, TEXT)),
+        (
+            224.0,
+            format!("Channel {}", view.channel + 1),
+            regular(14.0, DIM),
+        ),
+    ];
+    for (y, text, style) in lines {
+        let top = pos2(WIDTH / 2.0, y);
+        write(painter, top, Align2::CENTER_TOP, &text, style);
+    }
+    draw_piano(painter, &view.notes);
+}
+
+/// The 88 keys of a piano. A held key takes the colour of its channel, the
+/// lowest one if several hold it.
+fn draw_piano(painter: &Painter, notes: &[u16; 128]) {
+    let piano = area(8.0, FOOTER_TOP - 94.0, WIDTH - 16.0, 84.0);
+    let step = piano.width() / WHITE_KEYS;
+    let corners = CornerRadius {
+        sw: 2,
+        se: 2,
+        ..CornerRadius::ZERO
+    };
+    let holder = |key: u8| match notes[usize::from(key)] {
+        0 => None,
+        channels => Some(channels.trailing_zeros() as u8),
+    };
+
+    let mut black = Vec::new();
+    let mut x = piano.min.x;
+    for key in PIANO {
+        if matches!(key % 12, 1 | 3 | 6 | 8 | 10) {
+            black.push((x, key));
+            continue;
+        }
+        let color = holder(key).map_or(WHITE_KEY, |channel| channel_color(channel, 0.95));
+        let rect = area(x, piano.min.y, step - 1.0, piano.height());
+        painter.rect_filled(rect, corners, color);
+        x += step;
+    }
+    // Over the white ones.
+    let size = vec2(step, piano.height()) * 0.62;
+    for (x, key) in black {
+        let color = holder(key).map_or(BLACK_KEY, |channel| channel_color(channel, 0.76));
+        let min = pos2(x - size.x / 2.0 - 0.5, piano.min.y);
+        painter.rect_filled(Rect::from_min_size(min, size), corners, color);
+    }
+}
+
+fn draw_files(painter: &Painter, view: &View) {
+    let (left, right) = (16.0, WIDTH - 16.0);
+    let top = HEADER_HEIGHT + 10.0;
+    let style = regular(14.0, DIM);
+    let folder = match &view.folder_name[..] {
+        "" => "MIDI files",
+        name => name,
+    };
+    write_within(
+        painter,
+        pos2(left, top),
+        Align2::LEFT_TOP,
+        folder,
+        style,
+        480.0,
+    );
+    let position = if view.files.is_empty() {
+        "empty".into()
+    } else {
+        format!("{} / {}", view.file_cursor + 1, view.files.len())
+    };
+    write(
+        painter,
+        pos2(right, top),
+        Align2::RIGHT_TOP,
+        &position,
+        style,
+    );
+
+    // The cursor stays in the middle, except near the ends of the list.
+    let first = view
+        .file_cursor
+        .saturating_sub(FILE_ROWS / 2)
+        .min(view.files.len().saturating_sub(FILE_ROWS));
+    let playing = view.song.as_ref().map(|song| &song.path);
+    let entries = view.files.iter().enumerate().skip(first).take(FILE_ROWS);
+    for (line, (index, entry)) in entries.enumerate() {
+        let top = HEADER_HEIGHT + 34.0 + line as f32 * 35.0;
+        let row = area(12.0, top, WIDTH - 24.0, 33.0);
+        if index == view.file_cursor {
+            painter.rect(row, 6, PANEL, cursor(true), StrokeKind::Inside);
+        }
+        let color = if playing == Some(&entry.path) {
+            ACCENT
+        } else {
+            TEXT
+        };
+        let (left, style) = (pos2(24.0, row.center().y), regular(16.0, color));
+        let width = row.width() - 44.0;
+        write_within(
+            painter,
+            left,
+            Align2::LEFT_CENTER,
+            &entry.name,
+            style,
+            width,
+        );
+        if entry.is_folder {
+            let left = pos2(row.max.x - 24.0, row.center().y);
+            write(painter, left, Align2::LEFT_CENTER, ">", regular(16.0, DIM));
+        }
+    }
+    draw_song(painter, view);
+}
+
+/// The song being played, under the list of files.
+fn draw_song(painter: &Painter, view: &View) {
+    let panel = area(12.0, FOOTER_TOP - 80.0, WIDTH - 24.0, 72.0);
+    painter.rect_filled(panel, 8, PANEL);
+    let (left, right) = (panel.min.x + 14.0, panel.max.x - 14.0);
+
+    let mut progress = 0.0;
+    let top = pos2(left, panel.min.y + 10.0);
+    if let Some(song) = &view.song {
+        progress = song.position.as_secs_f32() / song.length.as_secs_f32().max(1.0);
+        let style = regular(16.0, TEXT);
+        write_within(painter, top, Align2::LEFT_TOP, &song.name, style, 440.0);
+        let (time, color) = if song.is_paused {
+            ("PAUSED".into(), WARNING)
+        } else {
+            let time = format!("{} / {}", minutes(song.position), minutes(song.length));
+            (time, DIM)
+        };
+        let (top, style) = (pos2(right, panel.min.y + 11.0), regular(14.0, color));
+        write(painter, top, Align2::RIGHT_TOP, &time, style);
+    } else {
+        let style = regular(16.0, DIM);
+        write(painter, top, Align2::LEFT_TOP, "Nothing playing", style);
+    }
+
+    let bar = area(left, panel.min.y + 47.0, 480.0, 6.0);
+    painter.rect_filled(bar, 3, LINE);
+    let done = bar.width() * progress.clamp(0.0, 1.0);
+    painter.rect_filled(bar.with_max_x(bar.min.x + done), 3, ACCENT);
+
+    let color = if view.tempo == 100 { DIM } else { ACCENT };
+    let (top, tempo) = (
+        pos2(right, panel.min.y + 41.0),
+        format!("Tempo {}%", view.tempo),
+    );
+    write(
+        painter,
+        top,
+        Align2::RIGHT_TOP,
+        &tempo,
+        regular(14.0, color),
+    );
+}
+
+fn minutes(time: Duration) -> String {
+    format!("{}:{:02}", time.as_secs() / 60, time.as_secs() % 60)
+}
+
+fn area(x: f32, y: f32, width: f32, height: f32) -> Rect {
+    Rect::from_min_size(pos2(x, y), vec2(width, height))
+}
+
+/// The border of the selected line.
+fn cursor(is_selected: bool) -> Stroke {
+    if is_selected {
+        Stroke::new(2.0, ACCENT)
+    } else {
+        Stroke::NONE
+    }
+}
+
+/// One colour per MIDI channel, 0 to 15, far from those of its neighbours.
+fn channel_color(channel: u8, brightness: f32) -> Color32 {
+    let hue = (f32::from(channel) * 137.5 + 165.0) / 360.0;
+    let rgb = egui::ecolor::rgb_from_hsv((hue.fract(), 0.65, brightness));
+    let [red, green, blue] = rgb.map(|level| (level * 255.0).round() as u8);
+    Color32::from_rgb(red, green, blue)
+}
+
+#[derive(Clone, Copy)]
+struct Style {
+    size: f32,
+    is_bold: bool,
+    color: Color32,
+}
+
+fn regular(size: f32, color: Color32) -> Style {
+    Style {
+        size,
+        is_bold: false,
+        color,
+    }
+}
+
+fn bold(size: f32, color: Color32) -> Style {
+    Style {
+        size,
+        is_bold: true,
+        color,
+    }
+}
+
+/// `anchor` says which point of the text is at `position`. Returns the place
+/// the text takes.
+fn write(painter: &Painter, position: Pos2, anchor: Align2, text: &str, style: Style) -> Rect {
+    write_within(painter, position, anchor, text, style, f32::INFINITY)
+}
+
+/// Like `write`, on one line, cut with "…" at `width`.
+fn write_within(
+    painter: &Painter,
+    position: Pos2,
+    anchor: Align2,
+    text: &str,
+    style: Style,
+    width: f32,
+) -> Rect {
+    let family = if style.is_bold {
+        FontFamily::Name(BOLD.into())
+    } else {
+        FontFamily::Proportional
+    };
+    let format = TextFormat::simple(FontId::new(style.size, family), style.color);
+    let mut job = LayoutJob::single_section(text.to_string(), format);
+    job.wrap = TextWrapping::truncate_at_width(width);
+    let galley = painter.layout_job(job);
+    let place = anchor.anchor_size(position, galley.size());
+    painter.galley(place.min, galley, style.color);
+    place
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+
+    use super::*;
+    use crate::app::{App, SongView};
+    use crate::files::Entry;
+    use crate::midi::Device;
+
+    /// Draw one screen, and return the place of each text with its content.
+    fn texts(view: &View) -> Vec<(Rect, String)> {
+        let context = Context::default();
+        set_fonts(&context);
+        let input = egui::RawInput {
+            screen_rect: Some(area(0.0, 0.0, WIDTH, HEIGHT)),
+            ..Default::default()
+        };
+        let mut output = context.run_ui(input, |ui| draw(ui.painter(), view, "GPU: test"));
+        output.textures_delta.clear(); // nothing to paint them on
+        output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) => {
+                    let place = Rect::from_min_size(text.pos, text.galley.size());
+                    Some((place, text.galley.text().to_string()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Names come from devices and files: they can be longer than the screen.
+    #[test]
+    fn long_names_stay_on_the_screen_and_do_not_overlap() {
+        let long = "A very long name ".repeat(20);
+        let (sound, _) = mpsc::channel();
+        let (events, _) = mpsc::channel();
+        let mut view = App::new(sound, events, "/nonexistent".into()).view();
+        view.error = Some(long.clone());
+        view.folder_name = long.clone();
+        view.connected = Some("hw:1".into());
+        view.devices = vec![Device {
+            id: "hw:1".into(),
+            name: long.clone(),
+            has_input: true,
+            has_output: true,
+        }];
+        view.files = vec![
+            Entry {
+                path: "/song".into(),
+                name: long.clone(),
+                is_folder: true,
+            };
+            20
+        ];
+        view.song = Some(SongView {
+            path: "/song".into(),
+            name: long.clone(),
+            position: Duration::from_secs(3599),
+            length: Duration::from_secs(3600),
+            is_paused: false,
+        });
+
+        for screen in [
+            Screen::Devices,
+            Screen::Monitor,
+            Screen::Play,
+            Screen::Files,
+            Screen::Settings,
+        ] {
+            view.screen = screen;
+            let texts = texts(&view);
+            assert!(texts.iter().any(|(_, text)| *text == long));
+            for (index, (place, text)) in texts.iter().enumerate() {
+                let is_inside = area(0.0, 0.0, WIDTH, HEIGHT).contains_rect(*place);
+                assert!(is_inside, "{screen:?}: {text} at {place}");
+                for (other, name) in &texts[index + 1..] {
+                    let overlap = place.intersect(*other);
+                    let is_apart = overlap.width() <= 0.0 || overlap.height() <= 0.0;
+                    assert!(is_apart, "{screen:?}: {text} over {name}");
+                }
+            }
+        }
+    }
+}

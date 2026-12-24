@@ -217,6 +217,8 @@ impl Display {
                 self.wake.after(viewport.repaint_delay);
             }
             if is_closing {
+                // egui checks that they are not forgotten.
+                output.textures_delta.clear();
                 return Ok(());
             }
 

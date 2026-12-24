@@ -13,36 +13,15 @@ libc = "0.2"
 midly = "0.5"
 signal-hook = "0.3"
 
-# The display. Only the OpenGL renderer is enabled: without a working GPU
-# driver the program must fail, not draw slowly on the processor.
-#
-# Console: full screen through KMS/DRM, without X11 or Wayland.
-[target.'cfg(all(target_arch = "aarch64", not(muos)))'.dependencies.slint]
-version = "1.19"
-default-features = false
-features = ["std", "compat-1-18", "renderer-femtovg", "backend-linuxkms"]
-
-# Console under muOS, for tests only: see `src/fbdev.rs`.
-[target.'cfg(muos)'.dependencies]
-khronos-egl = { version = "6", features = ["dynamic"] }
-libloading = "0.8"
-
-[target.'cfg(muos)'.dependencies.slint]
-version = "1.19"
-default-features = false
-features = ["std", "compat-1-18", "renderer-femtovg"]
+# The display. `egui-mali` draws on the whole screen, without a desktop.
+egui = { version = "0.38", default-features = false }
+egui-mali = { path = "../egui-mali" }
 
 # Laptop: the same interface in a window.
-[target.'cfg(not(target_arch = "aarch64"))'.dependencies.slint]
-version = "1.19"
+[target.'cfg(not(target_arch = "aarch64"))'.dependencies.eframe]
+version = "0.38"
 default-features = false
-features = ["std", "compat-1-18", "renderer-femtovg", "backend-winit"]
-
-[build-dependencies]
-slint-build = "1.19"
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(muos)"] }
+features = ["glow", "wayland", "x11"]
 
 # For the synth, see .cargo/config.toml.
 [profile.release]
