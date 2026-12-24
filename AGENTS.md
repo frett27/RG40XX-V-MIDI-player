@@ -24,7 +24,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | LPDDR4 configuration written, first image being built in `~/.cache/rg40xxv-bsp/armbian-build` |
+| System image | `bsp/` | 17:55: first LPDDR4 image built, in `~/.cache/rg40xxv-bsp`; to be written to the spare card, then started for the first time |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
