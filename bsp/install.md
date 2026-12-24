@@ -1,6 +1,6 @@
 # Build the image and write it to a card
 
-From nothing to a console started on our system. The versions, and the reasons for them, are in [README.md](README.md).
+From nothing to a console started on our system. The versions, and the reasons for them, are in [README.md](../README.md). To download a published image and write it with Raspberry Pi Imager, follow [Install](../README.md#install).
 
 ## What you need
 

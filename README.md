@@ -31,13 +31,39 @@ The screens are captures of the application; the console around them is a drawin
 - An Anbernic RG40XX V, and a microSD card for the system. The card of the original system is not changed.
 - A USB-C OTG adapter and a USB MIDI interface, to connect an instrument: see [Compatible MIDI adapters](#compatible-midi-adapters).
 
-To install it, follow [bsp/install.md](bsp/install.md).
+To install it, follow [Install](#install). To build the image yourself, follow [bsp/install.md](bsp/install.md).
 
 **Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons, songs sent to the instrument and notes received from it work. The main open point is short sound dropouts on the dedicated system, when the speaker is on. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
 
+## Install
+
+Download, write the card, play. No Wi-Fi is needed.
+
+1. Download these files from the [latest release](https://github.com/frett27/RG40XX-V-MIDI-player/releases/latest):
+   - `rg40xxv-player.img.xz`
+   - `SHA256SUMS`
+2. Check the download. The two checksums must match:
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+3. Write a spare microSD card, **not the muOS card**. The card is erased. Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/), the tool of the Raspberry Pi Foundation. It runs on Windows, macOS and Linux, and it can write the `.img.xz` file as it is.
+   1. Install Imager, then open it.
+   2. If it asks for a device, choose **No filtering**, or any Raspberry Pi: this console is not a Raspberry Pi.
+   3. In the OS list, choose **Use custom**, then `rg40xxv-player.img.xz`.
+   4. Choose the spare card. Check its size: a card reader can show several disks.
+   5. If Imager asks to customise the image, skip that. Those questions are for Raspberry Pi OS.
+   6. Write, and wait until Imager says the card is written and checked.
+4. Put the card in slot 1 and turn the console on. The first start takes longer. After the start-up picture, the player appears.
+
+To add or remove pieces, hold Menu at power-on: see [Use the console](#use-the-console).
+
+To build the image yourself, follow [bsp/install.md](bsp/install.md).
+
 ## Use the console
 
-This is for a console with our system. To install it, see [bsp/install.md](bsp/install.md).
+This is for a console with our system. To install it, see [Install](#install).
 
 **Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
 
