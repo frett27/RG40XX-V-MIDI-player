@@ -25,8 +25,8 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. 19:00: interface moved from Slint to egui, with our own display library `egui-mali/`. Not tried under muOS. 20:17: installed on the console under Armbian over SSH, with the faster synth (Cargo patch). It starts and draws; sound, buttons and MIDI not yet tried by the user with it. The version before is `/usr/local/bin/player.previous` |
+| System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet. USB disk: Menu at boot starts `usbdisk`. On 2026-12-24 the computer saw the gadget disk (`musb-hdrc.5.auto`, label MIDI) and a file written there was kept |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. 19:00: interface moved from Slint to egui, with our own display library `egui-mali/`. Not tried under muOS. 20:17: installed on the console under Armbian over SSH, with the faster synth (Cargo patch). It starts and draws; sound, buttons and MIDI not yet tried by the user with it. The version before is `/usr/local/bin/player.previous`. `usbdisk/` is the Menu-boot file manager |
 | Documents, console tests | root files | muOS test procedure written; MIDI input confirmed by the user |
 
 ## Working with git
@@ -83,4 +83,4 @@ git branch -d midi-output
 - The instrument plugged in is a real Yamaha Disklavier: notes and songs move its keys. Without the user's agreement, send only "all notes off" or an identity request. To test a song, disconnect the adapter in the Devices screen first, and connect it again after.
 - The user may be using the console during a test: a simulated button press acts on whatever they are doing.
 - `player` must create `/run/player-drawn` after its first image: the start of the console depends on it (`player-first.service`).
-- Before saying the application is done, in `player/` and in `egui-mali/` if it changed: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.
+- Before saying the application is done, in `player/`, `usbdisk/` and in `egui-mali/` if it changed: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.

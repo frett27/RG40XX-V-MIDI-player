@@ -70,9 +70,10 @@ The image is written to `output/images/` in the Armbian folder.
 | Part | Content |
 | --- | --- |
 | `/usr/local/bin/player` | ARM64 build |
-| Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
-| `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
-| `player.service` | Starts `player` at power-on, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
+| `/usr/local/bin/usbdisk` | USB disk and file manager, see [USB disk](#usb-disk) |
+| Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU, `dosfstools`. Checked with `player` in an ARM64 Debian trixie container |
+| `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files). It is a FAT image mounted at that path |
+| `player.service` | Starts `player` at power-on, or `usbdisk` if Menu is held, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
 | `player-first.service` | Makes the other services wait for the first image, 15 s at most. After that, it shows the reason on the screen |
 | Start-up picture | Replaces the messages of Linux, see [Start-up picture and logs](#start-up-picture-and-logs) |
 | `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 5 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
@@ -82,7 +83,7 @@ The image is written to `output/images/` in the Armbian folder.
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
 | SSH | `root`, only with the key put in the image. No question at the first login |
 
-It builds `player`, and needs `cross` and the music in `midi/`. With the SSH public key that will open the console:
+It builds `player` and `usbdisk`, and needs `cross` and the music in `midi/`. With the SSH public key that will open the console:
 
 ```bash
 bsp/build-player-image.sh ~/.ssh/id_rsa.pub
@@ -101,9 +102,17 @@ Its messages are in `journalctl -u player`.
 
 The console also has an HDMI output. If the interface goes to the wrong screen, set `PLAYER_OUTPUT` to the name of the output, for example `DPI-1`. The names are in `/sys/class/drm/`, after `card0-`.
 
+## USB disk
+
+Hold Menu from power-on until the screen of `usbdisk` appears. `player-boot` reads the joypad, then starts `usbdisk` or `player`. The MIDI library lives in `/var/lib/player/midi.img`, a FAT image. `player-midi-volume` creates it on the first start, copies the existing library into it, and mounts it on `/var/lib/player/midi`. In USB disk mode the image is unmounted and given to the USB gadget.
+
+The USB-C port is OTG. In this mode the console is a USB device: the computer is the host. The controller name on this kernel is `musb-hdrc.5.auto`. The gadget uses configfs, `libcomposite` and `usb_f_mass_storage`. Tried on 2026-12-24: the computer saw a disk labelled MIDI, and a file written there was kept. The MIDI adapter cannot be plugged in at the same time.
+
+`usbdisk` writes `/run/player-drawn` after its first image, like `player`. Start asks to restart: the next start without Menu runs `player`.
+
 ## Start-up picture and logs
 
-The initramfs shows a picture about 1 s after Linux starts, and it stays until the first image of `player`. The screen is black before that, for about 7 s after power-on: the bootloader has no driver for it.
+The initramfs shows a picture about 1 s after Linux starts, and it stays until the first image of `player` or of `usbdisk`. The picture says to hold Menu to add files by USB. The screen is black before that, for about 7 s after power-on: the bootloader has no driver for it.
 
 ![Start-up picture](splash.png)
 
