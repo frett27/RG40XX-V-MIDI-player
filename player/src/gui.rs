@@ -22,6 +22,8 @@ slint::include_modules!();
 const PIANO: std::ops::RangeInclusive<u8> = 21..=108;
 
 pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Error>> {
+    #[cfg(muos)]
+    crate::fbdev::install()?;
     let window = MainWindow::new()?;
     window.set_ports(empty_model());
     window.set_log(empty_model());

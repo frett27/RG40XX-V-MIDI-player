@@ -64,7 +64,7 @@ RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of th
   | Tested | Detection, opening the ports, sending 54 bytes |
   | Not tested | Reception, and the signal on the DIN plugs: no reply from the DIN side |
 
-- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). `player listen` ran for 40 seconds without a dropout, using 40 MB of memory and about 28% of one core **with no note playing**. Load with many notes is still to be measured.
+- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS. Load with 32 voices is still to be measured.
 
 - The ALSA card number (`hw:2` on the laptop, `hw:3` on the console) changes with the machine and the plugging order. To find the adapter again (CON-4), use its USB ID or its card name `DOREMiDiFFCC`.
 - The MTU-10 is sold as class compliant and powered by USB.
@@ -198,7 +198,7 @@ To be measured on the console.
 - Memory with this SoundFont, measured on the laptop: about 155 MB while playing, 294 MB at peak while loading. The console has 1 GB.
 - At most 64 voices at once, to protect the console's slower cores. To be adjusted after measuring on the console.
 - Audio output through ALSA, with the same library as MIDI.
-- Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS cannot run this interface: its kernel has no `panfrost`.
+- Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS has neither, so a build variant draws through its Mali driver, for tests only (see [bsp/README.md](bsp/README.md#muos-the-test-bench)).
 - Slint has no processor-drawn fallback here, and the interface names the GPU in use, because Mesa can fall back to the processor silently.
 - Slint is under GPLv3, or a paid licence for a closed-source product on an embedded device. **Distributing `player` therefore means publishing its source under GPLv3**, or paying.
 - Buttons: Linux input devices (`evdev`), with the codes of the console's device tree. They do not go through the display thread, which can wait up to 16 ms for the screen.
@@ -210,7 +210,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 | Option | For | Against | Decision |
 | --- | --- | --- | --- |
 | Armbian | Recent kernel, USB MIDI driver enabled, this console model | Very recent; the main branch only has the LPDDR3 board, so our LPDDR4 settings are untested | **Target**, on the spare card |
-| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface cannot run there; built around a game menu | **Test bench**, command line only |
+| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface needs its own build there; built around a game menu | **Test bench** |
 | Buildroot | Smallest, fastest start | Every console patch has to be carried here | Later, if start-up is too slow |
 
 **The muOS card is never overwritten.** The BSP goes on a separate microSD card; putting the muOS card back restores the console.
@@ -241,7 +241,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 | 3 | Is the panel version 1? (the RAM is LPDDR4) | Version 1, from `lcd_type=old` |
 | 4 | Is a second microSD card available for the BSP? | Yes, confirmed |
 | 5 | How much current can the console supply on USB-C? | Low-power devices only until measured |
-| 6 | Are the proposed screens and buttons right? | Yes |
+| 6 | Are the proposed screens and buttons right? | Yes; seen on the console, except that the real A and B buttons are still to be checked under muOS |
 
 ## Sources
 

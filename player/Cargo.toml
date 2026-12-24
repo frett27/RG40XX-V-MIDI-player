@@ -13,10 +13,20 @@ fluidsynth-rs = "0.1.0"
 # driver the program must fail, not draw slowly on the processor.
 #
 # Console: full screen through KMS/DRM, without X11 or Wayland.
-[target.'cfg(target_arch = "aarch64")'.dependencies.slint]
+[target.'cfg(all(target_arch = "aarch64", not(muos)))'.dependencies.slint]
 version = "1.19"
 default-features = false
 features = ["std", "compat-1-18", "renderer-femtovg", "backend-linuxkms"]
+
+# Console under muOS, for tests only: see `src/fbdev.rs`.
+[target.'cfg(muos)'.dependencies]
+khronos-egl = { version = "6", features = ["dynamic"] }
+libloading = "0.8"
+
+[target.'cfg(muos)'.dependencies.slint]
+version = "1.19"
+default-features = false
+features = ["std", "compat-1-18", "renderer-femtovg"]
 
 # Laptop: the same interface in a window.
 [target.'cfg(not(target_arch = "aarch64"))'.dependencies.slint]
@@ -26,3 +36,6 @@ features = ["std", "compat-1-18", "renderer-femtovg", "backend-winit"]
 
 [build-dependencies]
 slint-build = "1.19"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(muos)"] }

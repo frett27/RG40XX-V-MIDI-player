@@ -82,6 +82,13 @@ impl Sound {
             pcm.hw_params(&params)?;
         }
         let (buffer, period) = pcm.get_params()?;
+        {
+            // Start with a full buffer, also after a dropout. By default the
+            // device starts at the first period, and the next one is late.
+            let params = pcm.sw_params_current()?;
+            params.set_start_threshold(buffer as i64)?;
+            pcm.sw_params(&params)?;
+        }
         println!(
             "Audio: {SAMPLE_RATE} Hz, period {period} frames, buffer {buffer} frames ({:.1} ms)",
             buffer as f32 * 1000.0 / SAMPLE_RATE as f32
