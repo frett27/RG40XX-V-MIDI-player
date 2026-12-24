@@ -57,7 +57,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 > - If a note stays on, press **Menu**: it stops the song and releases every note and pedal. If that fails, turn the instrument off.
 > - Do not leave a player piano, or anything that MIDI sets in motion, unattended with an adapter you have not tested.
 >
-> This software comes without any warranty: you use it with your instrument at your own risk.
+> This software comes without any warranty, see [License](#license): you use it with your instrument at your own risk.
 
 ## Documentation
 
@@ -183,3 +183,20 @@ No full H700 datasheet was found. The Linux kernel supports the H700 as a varian
 Not collected yet: the screen panel, the RTL8821CS Wi-Fi/Bluetooth module, and the manual of the [DOREMiDi MTU-10](https://www.doremidi.cn/h-pd-18.html) MIDI adapter.
 
 These files belong to their manufacturers. Check their terms before publishing this repository.
+
+## License
+
+The source code of this project is under the [MIT license](LICENSE).
+
+**The compiled `player` is under GPLv3**, because it contains the interface library [Slint](https://slint.dev). Slint is free under GPLv3; its royalty-free licence excludes embedded systems, and the alternative is a paid licence. Whoever distributes the program, or a system image that contains it, must therefore follow GPLv3 and give access to the source. The other Rust libraries have permissive licences.
+
+Not covered by our license:
+
+| Files | License |
+| --- | --- |
+| `player/ui/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/ui/fonts/LICENSE) |
+| `bsp/userpatches/customize-image.sh`, `bsp/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
+| `datasheet/` | Property of the manufacturers |
+| Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |
+
+The system image also contains Linux and Debian packages, each under its own licence, and possibly the music above, which excludes commercial use.
