@@ -26,6 +26,11 @@ slint::include_modules!();
 const FILE_ROWS: usize = 8;
 /// First and last keys of the piano, A0 and C8.
 const PIANO: std::ops::RangeInclusive<u8> = 21..=108;
+/// Created after the first image. On the console, the other services wait for it
+/// (`player-first.service`).
+const DRAWN_FILE: &str = "/run/player-drawn";
+/// The sound does not wait longer for a display that draws nothing.
+const DISPLAY_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn run(
     soundfont: String,
@@ -42,13 +47,17 @@ pub fn run(
     window.set_white_keys(empty_model());
     window.set_black_keys(empty_model());
     window.set_pads(empty_model());
-    show_gpu(&window)?;
+    let (drawn, is_drawn) = mpsc::channel();
+    watch_rendering(&window, drawn)?;
 
     let (events, received) = mpsc::channel();
 
     let (commands, to_play) = mpsc::channel();
     let sound_events = events.clone();
     thread::spawn(move || {
+        // The SoundFont is large and the card is slow: read at the same time,
+        // it would delay the first image by several seconds.
+        let _ = is_drawn.recv_timeout(DISPLAY_TIMEOUT);
         sound::run(&soundfont, &audio, gain, &to_play, |state| {
             let _ = sound_events.send(Event::Sound(state));
         });
@@ -265,9 +274,20 @@ fn update<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: impl Iterato
 
 /// Print and show which GPU draws. Mesa can fall back to the processor without
 /// an error, for example when the `panfrost` driver is not loaded.
-fn show_gpu(window: &MainWindow) -> Result<(), Box<dyn Error>> {
+///
+/// `drawn` gets a message after the first image.
+fn watch_rendering(window: &MainWindow, drawn: Sender<()>) -> Result<(), Box<dyn Error>> {
     let weak = window.as_weak();
+    let mut drawn = Some(drawn);
     window.window().set_rendering_notifier(move |state, api| {
+        if let RenderingState::AfterRendering = state {
+            if let Some(drawn) = drawn.take() {
+                println!("First image");
+                let _ = drawn.send(());
+                // Only root can, as on the console.
+                let _ = std::fs::write(DRAWN_FILE, "");
+            }
+        }
         let (RenderingState::RenderingSetup, GraphicsAPI::NativeOpenGL { get_proc_address }) =
             (state, api)
         else {
