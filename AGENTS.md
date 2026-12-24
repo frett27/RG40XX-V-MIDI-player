@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | 18:45: Armbian on the spare card starts `player` alone (installed over SSH). Sound, buttons and adapter confirmed by the user. Start-up made faster, see [Start-up time](bsp/README.md#start-up-time). Complete image with `player` not started yet |
+| System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. New build with real-time threads: played to the speaker only |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
@@ -80,4 +80,5 @@ git branch -d midi-output
 - A test started over SSH can go on after its command is cancelled on the laptop. Check what is left on the console, and stop only your own programs.
 - The instrument plugged in is a real Yamaha Disklavier: notes and songs move its keys. Without the user's agreement, send only "all notes off" or an identity request. To test a song, disconnect the adapter in the Devices screen first, and connect it again after.
 - The user may be using the console during a test: a simulated button press acts on whatever they are doing.
+- `player` must create `/run/player-drawn` after its first image: the start of the console depends on it (`player-first.service`).
 - Before saying the application is done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.
