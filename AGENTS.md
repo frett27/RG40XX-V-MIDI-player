@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
 | System image | `bsp/` | LPDDR4 configuration written, first image being built in `~/.cache/rg40xxv-bsp/armbian-build` |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: played there to the speaker only |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
 ## Working with git
@@ -63,10 +63,11 @@ git branch -d midi-output
 - [ ] Receive real notes through the adapter (nothing received so far)
 - [ ] Processor load with 32 voices on the console: 66% of one core with 6-note chords
 - [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
-- [ ] Hear or see the notes sent on a real instrument
+- [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
+- [ ] A MIDI file played on the Disklavier, with its pedals
 - [ ] First start of the Armbian image: screen, Wi-Fi, SSH, sound, buttons, adapter
 - [ ] Interface on the console under Armbian, drawn by the GPU (done under muOS)
-- [ ] Automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5)
+- [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Written, to be tried on the console
 
 ## Rules
 
@@ -74,5 +75,6 @@ git branch -d midi-output
 - Under muOS, install nothing: put test programs in the console's `/tmp`, which is emptied at restart.
 - Only one chat at a time runs tests on the console. Check with `pidof player player-muos python3` first.
 - A test started over SSH can go on after its command is cancelled on the laptop. Check what is left on the console, and stop only your own programs.
-- An unknown instrument may be plugged in, even a board that drives coils: without the user's agreement, send only "all notes off" or an identity request.
+- The instrument plugged in is a real Yamaha Disklavier: notes and songs move its keys. Without the user's agreement, send only "all notes off" or an identity request. To test a song, disconnect the adapter in the Devices screen first, and connect it again after.
+- The user may be using the console during a test: a simulated button press acts on whatever they are doing.
 - Before saying the application is done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.

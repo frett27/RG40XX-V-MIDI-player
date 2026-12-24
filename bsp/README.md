@@ -58,21 +58,37 @@ The image is written to `output/images/` in the Armbian folder.
 1. **Identify the console** from muOS over SSH: RAM type and panel version. *Done, see [Our console](#our-console).*
 2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons.
 3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`.
-4. **Add our layer**: `player`, its start-up service, and the packages below. Remove what is not needed.
+4. **Add our layer**: see [Image with `player`](#image-with-player). *Written, image not built yet.*
 5. **Measure the start-up time** against the target.
 
-## Packages for `player`
+## Image with `player`
 
-Names from Debian/Ubuntu, to be checked on the image:
+`config-rg40xxv-player.conf` adds our layer to the base image, which stays as it is:
 
-| Package | Use |
+| Part | Content |
 | --- | --- |
-| `libasound2` (`libasound2t64` on recent versions) | MIDI and audio |
-| `fluid-soundfont-gm` | Instrument sounds |
-| `libgbm1`, `libegl1`, `libgles2` | Display through the GPU |
-| `libgl1-mesa-dri` | Mesa driver for the Mali-G31 (`panfrost`) |
-| `libfontconfig1` | Needed by the interface library |
+| `/usr/local/bin/player` | Normal ARM64 build |
+| Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
+| `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
+| `player.service` | Starts `player` at power-on, and again 2 s after a crash (SYS-1). No login prompt on the screen |
+| Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
+| SSH | `root`, only with the key put in the image. No question at the first login |
 
-The start-up service must run as root, or as a user in the groups `video`, `render`, `input` and `audio`. No desktop may run at the same time: `player gui` takes the whole screen.
+It needs the ARM64 build of `player` and the music in `midi/`. Then, with the SSH public key that will open the console:
+
+```bash
+bsp/build-player-image.sh ~/.ssh/id_rsa.pub
+```
+
+The image is written next to the base one, with `-player` at the end of its name. It does not contain the Wi-Fi password.
+
+To update `player` later, without writing the card again (SYS-5):
+
+```bash
+ssh root@<console> 'cat > /usr/local/bin/player.new && chmod +x /usr/local/bin/player.new && mv /usr/local/bin/player.new /usr/local/bin/player && systemctl restart player' \
+    < player/target/aarch64-unknown-linux-gnu/release/player
+```
+
+Its messages are in `journalctl -u player`.
 
 The console also has an HDMI output. If the interface goes to the wrong screen, `SLINT_DRM_OUTPUT=list player gui` shows the names, and `SLINT_DRM_OUTPUT=<name>` chooses one.

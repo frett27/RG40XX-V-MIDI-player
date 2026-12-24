@@ -33,7 +33,7 @@ cross build --release --target aarch64-unknown-linux-gnu
 
 Result: `player/target/aarch64-unknown-linux-gnu/release/player`. The first build takes a few minutes, because it prepares the Docker image described in `player/Dockerfile`.
 
-The console needs the packages listed in [bsp/README.md](bsp/README.md#packages-for-player).
+The console image that contains it is described in [bsp/README.md](bsp/README.md#image-with-player).
 
 ## Use the application
 

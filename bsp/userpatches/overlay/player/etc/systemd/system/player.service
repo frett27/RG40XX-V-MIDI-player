@@ -1,0 +1,15 @@
+[Unit]
+Description=MIDI player
+After=rg40xxv-audio.service
+# Always try again: the screen or the sound may not be ready yet.
+StartLimitIntervalSec=0
+
+[Service]
+# Card 0 is the internal sound, as in rg40xxv-audio.
+ExecStart=/usr/local/bin/player gui --audio plughw:0
+Environment=HOME=/root
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
