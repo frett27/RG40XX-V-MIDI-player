@@ -61,7 +61,7 @@ git branch -d midi-output
 ## Left for the first usable version
 
 - [ ] Receive real notes through the adapter (nothing received so far)
-- [ ] Processor load with 32 voices on the console: 66% of one core with 6-note chords
+- [x] Processor load with many voices on the console: 71% of one core on a dense piece, no dropout. Still to do: 30 minutes
 - [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
 - [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
 - [ ] A MIDI file played on the Disklavier, with its pedals

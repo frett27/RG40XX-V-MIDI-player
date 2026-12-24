@@ -8,6 +8,7 @@ publish = false
 alsa = "0.9"
 evdev = "0.13"
 fluidsynth-rs = "0.1.0"
+libc = "0.2"
 midly = "0.5"
 signal-hook = "0.3"
 
@@ -41,3 +42,8 @@ slint-build = "1.19"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(muos)"] }
+
+# For the synth, see .cargo/config.toml.
+[profile.release]
+lto = "fat"
+codegen-units = 1

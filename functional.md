@@ -64,7 +64,7 @@ RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of th
   | Tested | Detection, opening the ports, sending 54 bytes |
   | Not tested | Reception, and the signal on the DIN plugs: no reply from the DIN side |
 
-- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS. Load with 32 voices is still to be measured.
+- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS.
 
 - MIDI output checked on the console on 2026-12-24, with the byte counter of the kernel: connection, notes, chord, Menu with a note held, and exit with a note held each send exactly the expected bytes. What reaches the instrument is not checked yet: it did not answer an identity request.
 
@@ -188,7 +188,7 @@ To be measured on the console.
 | Button press to MIDI output, software part | 10 ms or less |
 | `.mid` playback jitter, at the console output (before the DIN link) | 2 ms or less |
 | Power-on to application ready, including loading the 142 MB SoundFont from the card | 20 s or less |
-| Audio | No audible dropout in 30 minutes with 32 voices |
+| Audio | No audible dropout in 30 minutes with 28 voices, the limit of the synth |
 
 ## Technical choices
 
@@ -200,7 +200,8 @@ To be measured on the console.
 - Synth: [`fluidsynth-rs`](https://github.com/frett27/fluidsynth-rs) 0.1.0, pure Rust, MIT licence, no C library to cross-compile.
 - Sounds: **FluidR3 GM** (Frank Wen, MIT licence), a General MIDI SoundFont of 142 MB, from the Debian/Ubuntu package `fluid-soundfont-gm`.
 - Memory with this SoundFont, measured on the laptop: about 155 MB while playing, 294 MB at peak while loading. The console has 1 GB.
-- At most 64 voices at once, to protect the console's slower cores. To be adjusted after measuring on the console.
+- At most 28 voices at once: the synth uses one core, and on the console a voice takes about 2.3% of it, measured on 2026-12-24 (28 voices: 66%, 32: 75%). This needs the compiler settings of `player/.cargo/config.toml`; without them, 32 voices take 99%. With 64 voices, piano pieces with the pedal made thousands of dropouts. When the limit is reached, the synth drops a voice; the instrument still gets every note.
+- The sound and MIDI threads run with real-time priority, which needs root.
 - Audio output through ALSA, with the same library as MIDI.
 - Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS has neither, so a build variant draws through its Mali driver, for tests only (see [bsp/README.md](bsp/README.md#muos-the-test-bench)).
 - Slint has no processor-drawn fallback here, and the interface names the GPU in use, because Mesa can fall back to the processor silently.

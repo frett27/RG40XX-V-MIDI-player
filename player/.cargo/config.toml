@@ -1,0 +1,4 @@
+# The processor of the console. With the release profile of Cargo.toml, a voice
+# of the synth costs a quarter less than with the default settings.
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=cortex-a53"]

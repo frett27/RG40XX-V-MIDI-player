@@ -7,14 +7,16 @@ use alsa::pcm::{Access, Format, HwParams, PCM};
 use alsa::{Direction, ValueOr};
 use fluidsynth_rs::{Settings, Synth};
 
+use crate::realtime;
+
 const SAMPLE_RATE: u32 = 48_000;
 /// Frames rendered at a time, 2.7 ms.
 const PERIOD: usize = 128;
 /// Frames waiting in the audio device, 10.7 ms. This is most of the latency.
 const BUFFER: usize = 4 * PERIOD;
-/// Voices at once. The crate allows 256, too many for the console's slow cores.
-/// To be adjusted after measuring on the console.
-const POLYPHONY: usize = 64;
+/// Voices at once. On the console, 28 take 66% of a core and 32 take 75%. More
+/// than one core is not possible, and the rest is for the peaks.
+const POLYPHONY: usize = 28;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -105,6 +107,7 @@ impl Sound {
 
     /// Follow `commands` until their channel closes.
     pub fn play(&mut self, commands: &Receiver<Command>) -> Result<()> {
+        realtime::prioritize();
         loop {
             loop {
                 match commands.try_recv() {
