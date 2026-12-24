@@ -62,7 +62,7 @@ RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of th
   | ALSA ports | 1 input and 1 output, on the same raw MIDI device |
   | Power | From USB, 100 mA maximum declared |
   | Tested | Detection, opening the ports, sending 54 bytes |
-  | Not tested | Reception, and the signal on the DIN plugs: no reply from the DIN side |
+  | Not tested on the laptop | Reception, and the signal on the DIN plugs: no reply from the DIN side. Both confirmed later on the console by the user |
 
 - Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS.
 

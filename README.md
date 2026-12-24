@@ -33,7 +33,7 @@ The screens are captures of the application; the console around them is a drawin
 
 To install it, follow [bsp/install.md](bsp/install.md).
 
-**Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons and songs sent to the instrument work. Two points are open: short sound dropouts on the dedicated system, and notes received from a real instrument, not tried yet. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
+**Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons, songs sent to the instrument and notes received from it work. The main open point is short sound dropouts on the dedicated system, when the speaker is on. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
 
 ## Compatible MIDI adapters
 
