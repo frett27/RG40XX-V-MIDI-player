@@ -62,7 +62,7 @@ cd ~/.cache/rg40xxv-bsp/armbian-build
 
 The kernel is compiled, which took about 30 minutes on 8 cores. The image is the `.img` file in `output/images/`. **If there is no such file, the build failed**: the cause is near the end of the messages, marked `💥`.
 
-This image does not contain the application. For the one that does, see [Image with `player`](README.md#image-with-player).
+**This image does not contain the application**: it starts on a login prompt. To start directly into `player`, build the [image with `player`](README.md#image-with-player) instead, and use it in the next steps.
 
 ## 3. Add the Wi-Fi network
 
@@ -95,7 +95,7 @@ The script shows the card, waits for `yes`, writes it, and reads it again to che
 
 1. Turn the console off, and take the muOS card out of slot 1.
 2. Put the new card in slot 1, and turn the console on. The first start takes longer, because the system grows to the size of the card.
-3. Find its address in the list of devices of the router, then connect. The password is `1234`: Armbian asks for a new one at the first login.
+3. Find its address in the list of devices of the router, then connect. With the base image, the password is `1234`, and Armbian asks for a new one at the first login. The image with `player` only accepts your SSH key.
 
 ```bash
 ssh root@<console>
@@ -110,5 +110,7 @@ To go back to muOS, turn the console off and put the muOS card back in slot 1.
 | Build stops on `ORAS download failed` | The connection dropped during a large download | Check that `KERNEL_GIT=shallow` is in the command, then start it again |
 | Build stops on `Failed to apply 1 patches` | The kernel is not the one the patches were made for | Check that the configuration still fixes the kernel version |
 | The reader appears in `lsusb`, but the card not in `lsblk` | Dock, reader or card | Put the card in again, plug the reader directly into the computer, try another reader |
+| The screen shows a login prompt | This is the base image, without `player` | Use the [image with `player`](README.md#image-with-player) |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` from `ssh` | The console has the same address under muOS and Armbian, but another key | `ssh-keygen -R <console>`, then connect again |
 | Dark screen, but the console is on the Wi-Fi | Other panel version | Over SSH, change `fdtfile` as described in [Our console](README.md#our-console), then restart |
 | Dark screen and no Wi-Fi after 5 minutes | The bootloader does not start: memory type or settings | Go back to muOS and check the memory type |

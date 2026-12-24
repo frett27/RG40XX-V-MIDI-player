@@ -1,0 +1,9 @@
+#!/bin/sh
+# Speaker level at power-on. Replaces the script of Armbian, which fails: it
+# uses `sset`, but these names are only known to `cset`.
+set -e
+
+amixer -q -c 0 cset name='DAC Playback Volume' 60
+amixer -q -c 0 cset name='Line Out Playback Volume' 28
+amixer -q -c 0 cset name='Line Out Playback Switch' on
+amixer -q -c 0 cset name='Speaker Switch' on
