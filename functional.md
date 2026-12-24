@@ -179,6 +179,14 @@ In the **Play** screen, the D-pad and A B X Y send notes instead, and L2 / R2 ch
 
 In the **Files** screen, A opens a folder or plays a file, B goes back, left and right move by a page, and L2 / R2 change the tempo.
 
+| Devices | Play |
+| --- | --- |
+| ![Devices screen](images/devices.png) | ![Play screen](images/play.png) |
+| **Files, folders** | **Files, song playing** |
+| ![List of composers](images/library.png) | ![Song playing](images/files.png) |
+| **Settings** | |
+| ![Settings screen](images/settings.png) | |
+
 ## Performance targets
 
 To be measured on the console.
