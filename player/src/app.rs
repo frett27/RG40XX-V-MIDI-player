@@ -217,7 +217,11 @@ impl App {
                 };
                 self.release(button);
                 self.view.held.push((button, key));
-                self.play(Message::NoteOn { channel: 0, key, velocity: VELOCITY });
+                self.play(Message::NoteOn {
+                    channel: 0,
+                    key,
+                    velocity: VELOCITY,
+                });
             }
         }
     }
@@ -234,14 +238,20 @@ impl App {
         while let Some((button, _)) = self.view.held.last().copied() {
             self.release(button);
         }
-        let index = SCREENS.iter().position(|screen| *screen == self.view.screen);
+        let index = SCREENS
+            .iter()
+            .position(|screen| *screen == self.view.screen);
         self.view.screen = SCREENS[(index.unwrap_or(0) + step) % SCREENS.len()];
     }
 
     /// Play a note of the console itself.
     fn play(&mut self, message: Message) {
         let bytes = match message {
-            Message::NoteOn { channel, key, velocity } => vec![0x90 | channel, key, velocity],
+            Message::NoteOn {
+                channel,
+                key,
+                velocity,
+            } => vec![0x90 | channel, key, velocity],
             Message::NoteOff { channel, key } => vec![0x80 | channel, key, 0],
             _ => return,
         };
@@ -277,9 +287,11 @@ impl App {
         ports.retain(|port| port.is_input);
         self.view.cursor = self.view.cursor.min(ports.len().saturating_sub(1));
         self.view.ports = ports;
-        if let ([port], None, true) =
-            (&self.view.ports[..], &self.view.connected, self.auto_connect)
-        {
+        if let ([port], None, true) = (
+            &self.view.ports[..],
+            &self.view.connected,
+            self.auto_connect,
+        ) {
             let port = port.clone();
             self.connect(&port);
         }
@@ -342,7 +354,11 @@ impl App {
                 self.view.notes[usize::from(key)] &= !(1 << channel);
             }
             // All sound off, all notes off.
-            Message::Control { channel, controller: 120 | 123, .. } => {
+            Message::Control {
+                channel,
+                controller: 120 | 123,
+                ..
+            } => {
                 for channels in &mut self.view.notes {
                     *channels &= !(1 << channel);
                 }
@@ -361,18 +377,30 @@ pub fn pad_key(button: Button, octave: u8) -> Option<u8> {
 /// The monitor line of a message, none for those that would flood it.
 fn describe(message: Message) -> Option<LogLine> {
     let (channel, kind, detail) = match message {
-        Message::NoteOn { channel, key, velocity } => (
+        Message::NoteOn {
+            channel,
+            key,
+            velocity,
+        } => (
             Some(channel),
             "Note On",
             format!("{}  velocity {velocity}", note_name(key)),
         ),
         Message::NoteOff { channel, key } => (Some(channel), "Note Off", note_name(key)),
-        Message::KeyPressure { channel, key, value } => (
+        Message::KeyPressure {
+            channel,
+            key,
+            value,
+        } => (
             Some(channel),
             "Key pressure",
             format!("{}  {value}", note_name(key)),
         ),
-        Message::Control { channel, controller, value } => (
+        Message::Control {
+            channel,
+            controller,
+            value,
+        } => (
             Some(channel),
             "Control Change",
             format!("{controller} = {value}"),
@@ -398,7 +426,11 @@ fn describe(message: Message) -> Option<LogLine> {
             (None, "System", format!("{status:X} {detail}"))
         }
     };
-    Some(LogLine { channel, kind, detail })
+    Some(LogLine {
+        channel,
+        kind,
+        detail,
+    })
 }
 
 #[cfg(test)]

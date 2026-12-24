@@ -2,16 +2,42 @@
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message {
-    NoteOff { channel: u8, key: u8 },
-    NoteOn { channel: u8, key: u8, velocity: u8 },
-    KeyPressure { channel: u8, key: u8, value: u8 },
-    Control { channel: u8, controller: u8, value: u8 },
-    Program { channel: u8, program: u8 },
-    ChannelPressure { channel: u8, value: u8 },
+    NoteOff {
+        channel: u8,
+        key: u8,
+    },
+    NoteOn {
+        channel: u8,
+        key: u8,
+        velocity: u8,
+    },
+    KeyPressure {
+        channel: u8,
+        key: u8,
+        value: u8,
+    },
+    Control {
+        channel: u8,
+        controller: u8,
+        value: u8,
+    },
+    Program {
+        channel: u8,
+        program: u8,
+    },
+    ChannelPressure {
+        channel: u8,
+        value: u8,
+    },
     /// Centre at 0, -8192 to 8191.
-    PitchBend { channel: u8, value: i16 },
+    PitchBend {
+        channel: u8,
+        value: i16,
+    },
     /// Number of bytes between the start and end markers.
-    SysEx { length: usize },
+    SysEx {
+        length: usize,
+    },
     /// System common or real-time message, by its status byte.
     System(u8),
 }
@@ -74,12 +100,33 @@ impl Parser {
         let channel = self.status & 0x0f;
         let [first, second] = self.data;
         Some(match self.status & 0xf0 {
-            0x90 if second > 0 => Message::NoteOn { channel, key: first, velocity: second },
-            0x80 | 0x90 => Message::NoteOff { channel, key: first },
-            0xa0 => Message::KeyPressure { channel, key: first, value: second },
-            0xb0 => Message::Control { channel, controller: first, value: second },
-            0xc0 => Message::Program { channel, program: first },
-            0xd0 => Message::ChannelPressure { channel, value: first },
+            0x90 if second > 0 => Message::NoteOn {
+                channel,
+                key: first,
+                velocity: second,
+            },
+            0x80 | 0x90 => Message::NoteOff {
+                channel,
+                key: first,
+            },
+            0xa0 => Message::KeyPressure {
+                channel,
+                key: first,
+                value: second,
+            },
+            0xb0 => Message::Control {
+                channel,
+                controller: first,
+                value: second,
+            },
+            0xc0 => Message::Program {
+                channel,
+                program: first,
+            },
+            0xd0 => Message::ChannelPressure {
+                channel,
+                value: first,
+            },
             0xe0 => Message::PitchBend {
                 channel,
                 value: (i16::from(second) << 7 | i16::from(first)) - 8192,
@@ -94,8 +141,14 @@ impl Parser {
 
 /// `C4` for key 60.
 pub fn note_name(key: u8) -> String {
-    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    format!("{}{}", NAMES[usize::from(key % 12)], i16::from(key / 12) - 1)
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    format!(
+        "{}{}",
+        NAMES[usize::from(key % 12)],
+        i16::from(key / 12) - 1
+    )
 }
 
 #[cfg(test)]
@@ -112,9 +165,20 @@ mod tests {
         assert_eq!(
             parse(&[0x91, 60, 100, 64, 90, 60, 0]),
             [
-                Message::NoteOn { channel: 1, key: 60, velocity: 100 },
-                Message::NoteOn { channel: 1, key: 64, velocity: 90 },
-                Message::NoteOff { channel: 1, key: 60 },
+                Message::NoteOn {
+                    channel: 1,
+                    key: 60,
+                    velocity: 100
+                },
+                Message::NoteOn {
+                    channel: 1,
+                    key: 64,
+                    velocity: 90
+                },
+                Message::NoteOff {
+                    channel: 1,
+                    key: 60
+                },
             ]
         );
     }
@@ -126,7 +190,11 @@ mod tests {
             [
                 Message::System(0xf8),
                 Message::System(0xf8),
-                Message::Control { channel: 0, controller: 7, value: 127 },
+                Message::Control {
+                    channel: 0,
+                    controller: 7,
+                    value: 127
+                },
             ]
         );
     }
@@ -136,7 +204,11 @@ mod tests {
         assert_eq!(
             parse(&[0x90, 60, 100, 0xf0, 1, 2, 3, 0xf7, 60, 0]),
             [
-                Message::NoteOn { channel: 0, key: 60, velocity: 100 },
+                Message::NoteOn {
+                    channel: 0,
+                    key: 60,
+                    velocity: 100
+                },
                 Message::SysEx { length: 3 },
             ]
         );
