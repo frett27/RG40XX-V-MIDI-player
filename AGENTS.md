@@ -68,7 +68,7 @@ git branch -d midi-output
 - [ ] The user's opinion of a MIDI file played on the Disklavier: notes, pedals, timing
 - [x] First start of the Armbian image: screen, GPU, Wi-Fi, SSH
 - [x] Under Armbian, tried by hand: sound, buttons, MIDI files played to the adapter
-- [ ] Audio dropouts under Armbian: 26 in 8 minutes, in bursts. Probable cause, being tried: the `ondemand` processor setting, which starts at 480 MHz
+- [ ] Audio dropouts under Armbian, now only possible with the speaker on (SND-9): 26 in 8 minutes, in bursts. Probable cause, not proven: the `ondemand` processor setting, which starts at 480 MHz. To try: `performance`
 - [x] Interface on the console under Armbian, drawn by the GPU
 - [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Automatic start works on the console, the rest is to be tried
 
