@@ -74,7 +74,7 @@ The image is written to `output/images/` in the Armbian folder.
 | `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
 | `player.service` | Starts `player` at power-on, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
 | `player-first.service` | Makes the other services wait for the first image, 15 s at most |
-| `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 6 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
+| `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 5 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
 | Speaker | `player-mixer` sets its level. It replaces the script of Armbian, which fails because it uses control names that `amixer sset` does not know |
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
 | SSH | `root`, only with the key put in the image. No question at the first login |
