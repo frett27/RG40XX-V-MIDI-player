@@ -719,6 +719,12 @@ mod tests {
         (App::new(sound, events, PathBuf::new()), commands)
     }
 
+    impl App {
+        pub fn view(&self) -> View {
+            self.view.clone()
+        }
+    }
+
     fn midi(commands: &Receiver<Command>) -> Vec<Vec<u8>> {
         commands
             .try_iter()

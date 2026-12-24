@@ -2,13 +2,12 @@
 
 mod app;
 mod buttons;
-#[cfg(muos)]
-mod fbdev;
 mod files;
 mod gui;
 mod message;
 mod midi;
 mod realtime;
+mod screens;
 mod song;
 mod sound;
 
@@ -65,7 +64,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     match command.as_str() {
-        "gui" => gui::run(soundfont, audio, gain, files.into()),
+        "gui" => gui::run(gui::Options {
+            soundfont,
+            audio,
+            gain,
+            files: files.into(),
+        }),
         "list" => list(),
         "demo" => Sound::open(&soundfont, &audio, gain)?.demo(),
         "listen" => {

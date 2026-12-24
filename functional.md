@@ -212,9 +212,9 @@ To be measured on the console.
 - At most 28 voices at once: the synth uses one core, and on the console a voice takes about 2.3% of it, measured on 2026-12-24 (28 voices: 66%, 32: 75%). This needs the compiler settings of `player/.cargo/config.toml`; without them, 32 voices take 99%. With 64 voices, piano pieces with the pedal made thousands of dropouts. When the limit is reached, the synth drops a voice; the instrument still gets every note.
 - The sound and MIDI threads run with real-time priority, which needs root.
 - Audio output through ALSA, with the same library as MIDI.
-- Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS has neither, so a build variant draws through its Mali driver, for tests only (see [bsp/README.md](bsp/README.md#muos-the-test-bench)).
-- Slint has no processor-drawn fallback here, and the interface names the GPU in use, because Mesa can fall back to the processor silently.
-- Licence: our source is under MIT, but the compiled `player` is under GPLv3 because of Slint, unless a Slint licence is paid. See [README.md](README.md#license).
+- Display: [egui](https://github.com/emilk/egui) 0.38, drawn by the GPU (Mali-G31) with OpenGL ES, on the whole screen, without X11 or Wayland. Our own library [egui-mali](egui-mali/README.md) connects it to the screen: through KMS/DRM with `panfrost` and Mesa on the dedicated system, through the Mali driver under muOS.
+- egui replaced Slint on 2026-12-24. Slint put the compiled program under GPLv3; egui has a permissive licence. On the console, the load of the display and the memory are about the same.
+- The interface names the GPU in use, because Mesa can fall back to the processor silently.
 - Buttons: Linux input devices (`evdev`), with the codes of the console's device tree. They do not go through the display thread, which can wait up to 16 ms for the screen.
 
 ### `bsp/`
@@ -224,7 +224,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 | Option | For | Against | Decision |
 | --- | --- | --- | --- |
 | Armbian | Recent kernel, USB MIDI driver enabled, this console model | Very recent; the main branch only has the LPDDR3 board, so our LPDDR4 settings are untested | **Target**, on the spare card |
-| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface needs its own build there; built around a game menu | **Test bench** |
+| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface needs another way to the screen there; built around a game menu | **Test bench** |
 | Buildroot | Smallest, fastest start | Every console patch has to be carried here | Later, if start-up is too slow |
 
 **The muOS card is never overwritten.** The BSP goes on a separate microSD card; putting the muOS card back restores the console.

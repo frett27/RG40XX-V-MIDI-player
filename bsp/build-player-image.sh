@@ -15,11 +15,6 @@ PLAYER=../player/target/aarch64-unknown-linux-gnu/release/player
 PAYLOAD=userpatches/overlay/payload
 
 (cd ../player && cross build --release --target aarch64-unknown-linux-gnu)
-# The build for muOS has the same name, and does not start on this image.
-if ! readelf -d "$PLAYER" | grep -q libgbm; then
-	echo "$PLAYER is not the build for this image." >&2
-	exit 1
-fi
 if pgrep -f "compile.sh.* build" >/dev/null; then
 	echo "An Armbian build is already running." >&2
 	exit 1
