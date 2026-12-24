@@ -29,11 +29,35 @@ The screens are captures of the application; the console around them is a drawin
 ## What you need
 
 - An Anbernic RG40XX V, and a microSD card for the system. The card of the original system is not changed.
-- A USB-C OTG adapter and a USB MIDI interface, to connect an instrument. Tested with a DOREMiDi adapter.
+- A USB-C OTG adapter and a USB MIDI interface, to connect an instrument: see [Compatible MIDI adapters](#compatible-midi-adapters).
 
 To install it, follow [bsp/install.md](bsp/install.md).
 
 **Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons and songs sent to the instrument work. Two points are open: short sound dropouts on the dedicated system, and notes received from a real instrument, not tried yet. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
+
+## Compatible MIDI adapters
+
+The application is not tied to one brand: it lists every MIDI device that Linux detects. **Only the DOREMiDi adapter has been tested** (USB ID `1a86:ccff`); the rest of this table is what to expect.
+
+| Device | Should it work? |
+| --- | --- |
+| USB MIDI cable or interface sold as "class compliant", "driverless" or "plug and play" | Yes, with the standard driver, included in the system |
+| Keyboard or piano with its own USB port ("USB to Host") | Yes, usually without a MIDI adapter. If the instrument has a USB driver setting, choose "Generic" |
+| Interface with several MIDI ports | Yes, one port at a time |
+| Device that needs its own Windows or Mac driver | Not certain: Linux supports only some of them |
+| "USB MIDI Host" box | No: it replaces the computer, which is the role of the console here |
+
+- A device that is alone is connected automatically. Otherwise, choose it on the Devices screen with A.
+- The battery of the console powers the adapter: choose one that uses little power.
+- To check an adapter first, plug it into a Linux computer and run `amidi -l`. If it is listed, it will very likely work on the console.
+
+> **Warning: very cheap adapters.** Some unbranded USB MIDI cables lose or damage messages when many notes arrive at once, as in dense piano pieces. A lost "note off" leaves a note playing, or a key of a player piano held down. The application cannot detect this: MIDI does not confirm what was received.
+>
+> - Try a new adapter with a dense piece, and stay near the instrument.
+> - If a note stays on, press **Menu**: it stops the song and releases every note and pedal. If that fails, turn the instrument off.
+> - Do not leave a player piano, or anything that MIDI sets in motion, unattended with an adapter you have not tested.
+>
+> This software comes without any warranty, see [License](#license): you use it with your instrument at your own risk.
 
 ## Documentation
 
@@ -159,3 +183,20 @@ No full H700 datasheet was found. The Linux kernel supports the H700 as a varian
 Not collected yet: the screen panel, the RTL8821CS Wi-Fi/Bluetooth module, and the manual of the [DOREMiDi MTU-10](https://www.doremidi.cn/h-pd-18.html) MIDI adapter.
 
 These files belong to their manufacturers. Check their terms before publishing this repository.
+
+## License
+
+The source code of this project is under the [MIT license](LICENSE).
+
+**The compiled `player` is under GPLv3**, because it contains the interface library [Slint](https://slint.dev). Slint is free under GPLv3; its royalty-free licence excludes embedded systems, and the alternative is a paid licence. Whoever distributes the program, or a system image that contains it, must therefore follow GPLv3 and give access to the source. The other Rust libraries have permissive licences.
+
+Not covered by our license:
+
+| Files | License |
+| --- | --- |
+| `player/ui/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/ui/fonts/LICENSE) |
+| `bsp/userpatches/customize-image.sh`, `bsp/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
+| `datasheet/` | Property of the manufacturers |
+| Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |
+
+The system image also contains Linux and Debian packages, each under its own licence, and possibly the music above, which excludes commercial use.
