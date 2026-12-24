@@ -8,6 +8,7 @@ publish = false
 alsa = "0.9"
 evdev = "0.13"
 fluidsynth-rs = "0.1.0"
+midly = "0.5"
 signal-hook = "0.3"
 
 # The display. Only the OpenGL renderer is enabled: without a working GPU
