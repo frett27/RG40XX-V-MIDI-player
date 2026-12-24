@@ -1,0 +1,31 @@
+#!/bin/sh
+# Start `usbdisk` if Menu is held, otherwise `player`.
+set -eu
+
+JOY=/dev/input/by-path/platform-rocknix-singleadc-joypad-event-joystick
+
+menu_held() {
+	python3 - "$JOY" <<'PY'
+import array, fcntl, os, sys
+BTN_MODE = 0x13C
+path = sys.argv[1]
+fd = os.open(path, os.O_RDONLY)
+try:
+    length = (BTN_MODE // 8) + 1
+    buf = array.array("B", [0] * length)
+    # EVIOCGKEY(length)
+    fcntl.ioctl(fd, 2 << 30 | length << 16 | ord("E") << 8 | 0x18, buf)
+    sys.exit(0 if buf[BTN_MODE // 8] & (1 << (BTN_MODE % 8)) else 1)
+finally:
+    os.close(fd)
+PY
+}
+
+if [ -e "$JOY" ] && menu_held; then
+	echo "Menu held: USB disk"
+	/usr/local/sbin/player-midi-volume export
+	exec /usr/local/bin/usbdisk
+fi
+
+/usr/local/sbin/player-midi-volume mount
+exec /usr/local/bin/player gui --audio plughw:0

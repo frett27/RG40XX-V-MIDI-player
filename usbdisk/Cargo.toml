@@ -1,0 +1,25 @@
+[package]
+name = "usbdisk"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+evdev = "0.13"
+libc = "0.2"
+signal-hook = "0.3"
+
+# The display. `egui-mali` draws on the whole screen, without a desktop.
+egui = { version = "0.38", default-features = false }
+egui-mali = { path = "../egui-mali" }
+
+# Laptop: the same interface in a window.
+[target.'cfg(not(target_arch = "aarch64"))'.dependencies.eframe]
+version = "0.38"
+default-features = false
+features = ["glow", "wayland", "x11"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

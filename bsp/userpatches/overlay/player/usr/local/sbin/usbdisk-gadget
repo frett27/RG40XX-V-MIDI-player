@@ -1,0 +1,63 @@
+#!/bin/sh
+# Show /var/lib/player/midi.img to a computer as a USB disk.
+#   usbdisk-gadget start|stop
+set -eu
+
+GADGET=/sys/kernel/config/usb_gadget/midi
+IMAGE=/var/lib/player/midi.img
+MODE=/sys/devices/platform/soc/5100000.usb/musb-hdrc.5.auto/mode
+
+udc() {
+	ls /sys/class/udc | head -n 1
+}
+
+stop() {
+	[ -d "$GADGET" ] || return 0
+	echo "" > "$GADGET/UDC" 2>/dev/null || true
+	rm -f "$GADGET/configs/c.1/mass_storage.0"
+	rmdir "$GADGET/configs/c.1/strings/0x409" 2>/dev/null || true
+	rmdir "$GADGET/configs/c.1" 2>/dev/null || true
+	rmdir "$GADGET/functions/mass_storage.0" 2>/dev/null || true
+	rmdir "$GADGET/strings/0x409" 2>/dev/null || true
+	rmdir "$GADGET" 2>/dev/null || true
+}
+
+start() {
+	[ -f "$IMAGE" ] || {
+		echo "Missing $IMAGE" >&2
+		exit 1
+	}
+	modprobe libcomposite
+	modprobe usb_f_mass_storage
+	mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+	stop
+	mkdir -p "$GADGET/strings/0x409" "$GADGET/configs/c.1/strings/0x409" \
+		"$GADGET/functions/mass_storage.0/lun.0"
+	echo 0x1d6b > "$GADGET/idVendor"
+	echo 0x0104 > "$GADGET/idProduct"
+	echo "RG40XX V" > "$GADGET/strings/0x409/manufacturer"
+	echo "MIDI disk" > "$GADGET/strings/0x409/product"
+	echo "rg40xxv-midi" > "$GADGET/strings/0x409/serialnumber"
+	echo "Mass storage" > "$GADGET/configs/c.1/strings/0x409/configuration"
+	echo 500 > "$GADGET/configs/c.1/MaxPower"
+	echo 0 > "$GADGET/functions/mass_storage.0/lun.0/removable"
+	echo "$IMAGE" > "$GADGET/functions/mass_storage.0/lun.0/file"
+	ln -s "$GADGET/functions/mass_storage.0" "$GADGET/configs/c.1/mass_storage.0"
+	# Peripheral: the computer is the host. Host mode stays for the MIDI adapter.
+	[ -w "$MODE" ] && echo peripheral > "$MODE" || true
+	UDC=$(udc)
+	[ -n "$UDC" ] || {
+		echo "No USB device controller" >&2
+		exit 1
+	}
+	echo "$UDC" > "$GADGET/UDC"
+}
+
+case "${1:-}" in
+start) start ;;
+stop) stop ;;
+*)
+	echo "Usage: usbdisk-gadget start|stop" >&2
+	exit 1
+	;;
+esac

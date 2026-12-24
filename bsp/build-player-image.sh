@@ -3,7 +3,7 @@
 #
 #   ./build-player-image.sh [SSH public key]     default: ~/.ssh/id_rsa.pub
 #
-# It builds `player` first. Select the music before, see ../README.md.
+# It builds `player` and `usbdisk` first. Select the music before, see ../README.md.
 # ARMBIAN is the Armbian checkout, MIDI the folder of the music.
 set -eu
 
@@ -12,9 +12,11 @@ cd "$(dirname "$0")"
 ARMBIAN=${ARMBIAN:-$HOME/.cache/rg40xxv-bsp/armbian-build}
 MIDI=${MIDI:-../midi}
 PLAYER=../player/target/aarch64-unknown-linux-gnu/release/player
+USBDISK=../usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk
 PAYLOAD=userpatches/overlay/payload
 
 (cd ../player && cross build --release --target aarch64-unknown-linux-gnu)
+(cd ../usbdisk && cross build --release --target aarch64-unknown-linux-gnu)
 if pgrep -f "compile.sh.* build" >/dev/null; then
 	echo "An Armbian build is already running." >&2
 	exit 1
@@ -23,6 +25,7 @@ fi
 rm -rf "$PAYLOAD"
 mkdir -p "$PAYLOAD"
 cp "$PLAYER" "$PAYLOAD/player"
+cp "$USBDISK" "$PAYLOAD/usbdisk"
 cp -r "$MIDI" "$PAYLOAD/midi"
 cp "$KEY" "$PAYLOAD/authorized_keys"
 

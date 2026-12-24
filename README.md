@@ -41,6 +41,8 @@ This is for a console with our system. To install it, see [bsp/install.md](bsp/i
 
 **Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
 
+**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. Unplug the MIDI adapter, then plug a data USB cable from the console to a computer. The computer sees a disk named MIDI: copy `.mid` files into folders, eject the disk, then restart without holding Menu. The same screen can browse and delete files with the buttons, while the computer is not using the disk. Details of the disk are in [bsp/README.md](bsp/README.md#usb-disk).
+
 ![Picture shown while the console starts](bsp/splash.png)
 
 **Connect an instrument.** Plug in the adapter, before or after the start. The speaker then turns off, because the instrument makes its own sound, and the screen shows `MUTED`. Press Select to hear both. The speaker comes back when the adapter is unplugged.
@@ -98,6 +100,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | --- | --- |
 | `bsp/` | Board support package: bootloader, kernel, system image |
 | `player/` | Rust application |
+| `usbdisk/` | USB disk and file manager, started by holding Menu at power-on |
 | `egui-mali/` | Display library for egui on Mali consoles, made to be used in other projects too: see its [README](egui-mali/README.md) |
 | `datasheet/` | Datasheets and standards |
 | `images/` | Pictures of this documentation |
@@ -110,9 +113,11 @@ Requirements: Docker, Rust, and [`cross`](https://github.com/cross-rs/cross) 0.2
 ```bash
 cd player
 cross build --release --target aarch64-unknown-linux-gnu
+cd ../usbdisk
+cross build --release --target aarch64-unknown-linux-gnu
 ```
 
-Result: `player/target/aarch64-unknown-linux-gnu/release/player`. The first build takes a few minutes, because it prepares the Docker image described in `player/Dockerfile`.
+Result: `player/target/aarch64-unknown-linux-gnu/release/player` and `usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk`. The first build takes a few minutes, because it prepares the Docker image described in `player/Dockerfile`.
 
 The console image that contains it is described in [bsp/README.md](bsp/README.md#image-with-player).
 
@@ -217,7 +222,7 @@ Not covered by our license:
 
 | Files | License |
 | --- | --- |
-| `player/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/fonts/LICENSE) |
+| `player/fonts/`, `usbdisk/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/fonts/LICENSE) |
 | `bsp/userpatches/customize-image.sh`, `bsp/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
 | `datasheet/` | Property of the manufacturers |
 | Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |

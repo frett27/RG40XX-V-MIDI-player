@@ -3,19 +3,19 @@ Description=MIDI player
 # Start before the network and the other services: they all read the card at
 # the same time, and the card is slow.
 DefaultDependencies=no
-After=local-fs.target systemd-udevd.service systemd-journald.socket
+After=local-fs.target systemd-udevd.service systemd-journald.socket player-midi-volume.service
 Conflicts=shutdown.target
 Before=shutdown.target
 StartLimitIntervalSec=0
 
 [Service]
-# `player` looks for the screen and the buttons only once. If one is missing,
-# it starts all the same.
+# The launcher looks for the screen and the buttons only once. If one is
+# missing, it starts all the same. Menu held at power-on starts `usbdisk`.
 ExecStartPre=-/usr/bin/udevadm wait --timeout=10 \
     /dev/dri/card0 /dev/dri/renderD128 /dev/snd/controlC0 \
     /dev/input/by-path/platform-rocknix-singleadc-joypad-event-joystick \
     /dev/input/by-path/platform-gpio-keys-volume-event
-ExecStart=/usr/local/bin/player gui --audio plughw:0
+ExecStart=/usr/local/sbin/player-boot
 Environment=HOME=/root
 Restart=always
 RestartSec=2

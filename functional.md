@@ -10,7 +10,7 @@ Turn an Anbernic RG40XX V handheld into a standalone MIDI box. A USB MIDI device
 - **listen**: receive what the device sends, show it, and play it as sound on the internal speaker;
 - **control**: send notes and commands to the device, from the buttons or from a MIDI file.
 
-The console starts directly into the application, without a game menu.
+The console starts directly into the application, without a game menu. Holding Menu at power-on starts the USB disk instead, to exchange MIDI files with a computer.
 
 ## System overview
 
@@ -41,6 +41,7 @@ The console starts directly into the application, without a game menu.
 
 - With a MIDI device plugged in, the console is the USB **host**: it needs a USB-C OTG adapter, and it powers the device from its 3200 mAh battery.
 - The laptop and the MIDI device cannot be plugged in at the same time. Development therefore goes through **SSH over Wi-Fi**.
+- Holding Menu at power-on makes the console a USB disk for the computer, see SYS-9 and SYS-10. The MIDI adapter stays unplugged in that mode.
 - Charging while a MIDI device is connected is not assumed to work.
 
 ## Supported MIDI devices
@@ -144,6 +145,8 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | SYS-6 | Show a picture while the console starts, not the messages of Linux. | 1 |
 | SYS-7 | If the application does not start, show the reason on the screen. | 1 |
 | SYS-8 | Keep the logs of the previous starts, also after a power cut. | 1 |
+| SYS-9 | Hold Menu at power-on to open the USB disk instead of the player. A start without Menu runs the player. | 2 |
+| SYS-10 | Show the MIDI folder to a computer as a USB disk, and allow browsing and deleting those files on the console. | 2 |
 
 ### Safety of the controlled device
 

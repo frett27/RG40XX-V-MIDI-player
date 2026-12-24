@@ -1,0 +1,70 @@
+#!/bin/sh
+# FAT image of the MIDI library. `player` reads it mounted; the computer sees
+# the same image as a USB disk.
+#   player-midi-volume mount|unmount|export
+set -eu
+
+IMAGE=/var/lib/player/midi.img
+MOUNT=/var/lib/player/midi
+OLD=/var/lib/player/midi.ext4
+RESERVE_MB=2048
+MIN_MB=256
+
+mounted() {
+	mountpoint -q "$MOUNT"
+}
+
+ensure_image() {
+	mkdir -p /var/lib/player
+	if [ -f "$IMAGE" ]; then
+		mkdir -p "$MOUNT"
+		return 0
+	fi
+
+	avail=$(df -BM --output=avail /var/lib/player | tail -n 1 | tr -dc '0-9')
+	size=$((avail - RESERVE_MB))
+	[ "$size" -ge "$MIN_MB" ] || size=$MIN_MB
+	truncate -s "${size}M" "$IMAGE"
+	mkfs.vfat -n MIDI "$IMAGE" >/dev/null
+
+	seed=/run/player-midi-seed
+	mkdir -p "$seed"
+	mount -o loop "$IMAGE" "$seed"
+	if [ -d "$MOUNT" ] && ! mounted; then
+		cp -a "$MOUNT"/. "$seed"/
+		mv "$MOUNT" "$OLD"
+	fi
+	sync
+	umount "$seed"
+	rmdir "$seed"
+	mkdir -p "$MOUNT"
+}
+
+do_mount() {
+	ensure_image
+	mounted && return 0
+	/usr/local/sbin/usbdisk-gadget stop
+	mount -o loop,utf8,flush "$IMAGE" "$MOUNT"
+}
+
+do_unmount() {
+	mounted || return 0
+	sync
+	umount "$MOUNT"
+}
+
+do_export() {
+	ensure_image
+	do_unmount
+	/usr/local/sbin/usbdisk-gadget start
+}
+
+case "${1:-}" in
+mount) do_mount ;;
+unmount) do_unmount ;;
+export) do_export ;;
+*)
+	echo "Usage: player-midi-volume mount|unmount|export" >&2
+	exit 1
+	;;
+esac
