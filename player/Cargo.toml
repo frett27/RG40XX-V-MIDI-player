@@ -27,3 +27,8 @@ features = ["glow", "wayland", "x11"]
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+# The published version with a faster voice loop and the same sound, from the
+# branch `faster-voice-loop`, not merged there. Remove this once it is released.
+[patch.crates-io]
+fluidsynth-rs = { git = "https://github.com/frett27/fluidsynth-rs", rev = "2b7fea18bfa03550f93b52283d0d19e60d53a939" }
