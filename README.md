@@ -75,6 +75,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | --- | --- |
 | `bsp/` | Board support package: bootloader, kernel, system image |
 | `player/` | Rust application |
+| `egui-mali/` | Display library for egui on Mali consoles, made to be used in other projects too: see its [README](egui-mali/README.md) |
 | `datasheet/` | Datasheets and standards |
 | `images/` | Pictures of this documentation |
 | `midi/` | Piano library, generated and not in git: see [MIDI files](#midi-files) |
@@ -94,7 +95,7 @@ The console image that contains it is described in [bsp/README.md](bsp/README.md
 
 ## Use the application
 
-It also runs on the laptop (needs `libasound2-dev` and `libfontconfig1-dev`), with `cargo run --release --` instead of `player`:
+It also runs on the laptop (needs `libasound2-dev`), with `cargo run --release --` instead of `player`:
 
 ```bash
 player gui       # start the interface: full screen on the console, a window on the laptop
@@ -105,7 +106,7 @@ player listen    # play the notes received from the first MIDI input
 
 `player` alone shows the options.
 
-In the laptop window, the keyboard replaces the console buttons:
+Without a desktop, the laptop also uses the full screen. In the window, the keyboard replaces the console buttons:
 
 | Console | Keyboard |
 | --- | --- |
@@ -117,7 +118,7 @@ In the laptop window, the keyboard replaces the console buttons:
 | Start | Space |
 | Volume | + and - |
 
-`gui` prints the GPU it uses, and shows it on the Devices screen. On the console it must name the Mali-G31 with Panfrost; `llvmpipe` would mean that the processor draws. To measure the frame rate, set `SLINT_DEBUG_PERFORMANCE=refresh_full_speed,console`.
+`gui` prints the GPU it uses, and shows it on the Devices screen. On the console it must name the Mali-G31 with Panfrost; `llvmpipe` would mean that the processor draws.
 
 To test on the laptop without a MIDI device, use a virtual port:
 
@@ -143,25 +144,24 @@ player/select-aria-midi.py ~/Téléchargements/aria-midi-v1-ext midi
 
 ## Test on the console under muOS
 
-muOS needs its own build of `player`, which draws through its Mali driver. The build for the final system does not start there. Nothing is installed: the files go to the console's `/tmp`, which is emptied at restart.
+The same build of `player` runs under muOS, where it draws through the Mali driver of the system. This has not been tried since the interface moved to egui: the last version that was tried there is commit `22efa69`. Nothing is installed: the files go to the console's `/tmp`, which is emptied at restart.
 
 Turn SSH on in the muOS web services, then, with the address of the console:
 
 ```bash
 cd player
 export CONSOLE=root@CONSOLE_ADDRESS
-CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg muos" \
-    cross build --release --target aarch64-unknown-linux-gnu --target-dir target/muos
-ssh $CONSOLE 'cat > /tmp/player-muos && chmod +x /tmp/player-muos' < target/muos/aarch64-unknown-linux-gnu/release/player
+cross build --release --target aarch64-unknown-linux-gnu
+ssh $CONSOLE 'cat > /tmp/player && chmod +x /tmp/player' < target/aarch64-unknown-linux-gnu/release/player
 ssh $CONSOLE 'cat > /tmp/muos-gui.sh && chmod +x /tmp/muos-gui.sh' < muos-gui.sh
 tar -C ../midi -cf - . | ssh $CONSOLE 'mkdir -p /tmp/midi && tar -C /tmp/midi -xf -'
 
 ssh $CONSOLE 'setsid /tmp/muos-gui.sh > /tmp/gui.log 2>&1 < /dev/null &'   # start
-ssh $CONSOLE killall player-muos                                         # stop, back to the menu
+ssh $CONSOLE killall player                                              # stop, back to the menu
 ```
 
 - Always start the interface with `muos-gui.sh`: it pauses the muOS menu and its sound, and keeps the console awake. The console does not go to sleep until the interface is stopped.
-- For `list`, `demo` and `listen`, run `/tmp/player-muos` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
+- For `list`, `demo` and `listen`, run `/tmp/player` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
 - `/tmp/gui.log` shows the audio dropouts.
 - `cat /proc/asound/card3/midi0` counts the MIDI bytes sent (`Tx`) and received (`Rx`). A note is 6 bytes, the safety sequence 240.
 - Picture of the screen: `/opt/muos/frontend/mufbset -g /tmp/shot.png`, on the console.
@@ -188,13 +188,13 @@ These files belong to their manufacturers. Check their terms before publishing t
 
 The source code of this project is under the [MIT license](LICENSE).
 
-**The compiled `player` is under GPLv3**, because it contains the interface library [Slint](https://slint.dev). Slint is free under GPLv3; its royalty-free licence excludes embedded systems, and the alternative is a paid licence. Whoever distributes the program, or a system image that contains it, must therefore follow GPLv3 and give access to the source. The other Rust libraries have permissive licences.
+The Rust libraries in the compiled `player` have permissive licences (MIT, Apache-2.0, BSD, ISC, Zlib and similar). Whoever distributes the program must keep their copyright notices.
 
 Not covered by our license:
 
 | Files | License |
 | --- | --- |
-| `player/ui/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/ui/fonts/LICENSE) |
+| `player/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/fonts/LICENSE) |
 | `bsp/userpatches/customize-image.sh`, `bsp/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
 | `datasheet/` | Property of the manufacturers |
 | Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |

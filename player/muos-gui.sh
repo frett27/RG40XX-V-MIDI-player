@@ -2,9 +2,9 @@
 # Run the interface on a console under muOS, for tests. Changes no setting and
 # writes only to /tmp and /run, which are emptied at restart.
 #
-# To stop it and get the muOS menu back: killall player-muos
+# To stop it and get the muOS menu back: killall player
 
-PLAYER=${PLAYER:-/tmp/player-muos}
+PLAYER=${PLAYER:-/tmp/player}
 SOUNDFONT=${SOUNDFONT:-/opt/muos/share/soundfont/GeneralUser-GS.sf2}
 FILES=${FILES:-/tmp/midi}
 ACTIVITY=/run/muos/input_activity
@@ -12,7 +12,7 @@ ACTIVITY=/run/muos/input_activity
 # PipeWire is not found otherwise from an SSH session.
 export XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run
 
-if pidof player player-muos >/dev/null; then
+if pidof player >/dev/null; then
 	echo "The player is already running, maybe for someone else." >&2
 	exit 1
 fi

@@ -16,7 +16,7 @@ Do not copy a fact from one document into another: link to it.
 
 ## Plan
 
-1. **muOS is the test bench**, today: MIDI, sound, processor load and interface. Its display (`src/fbdev.rs`) is only for tests: keep it small, with nothing in the application that depends on it.
+1. **muOS is the test bench**, today: MIDI, sound, processor load and interface. `player` is the same program there: only `egui-mali` and `buttons.rs` know the difference.
 2. **Armbian on the spare card is the target.**
 
 ## Streams
@@ -26,7 +26,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
 | System image | `bsp/` | 18:45: Armbian on the spare card starts `player` alone (installed over SSH). Sound, buttons and adapter confirmed by the user. Start-up made faster, see [Start-up time](bsp/README.md#start-up-time). Complete image with `player` not started yet |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. New build with real-time threads: played to the speaker only |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. 19:00: interface moved from Slint to egui, with our own display library `egui-mali/`. Tried on the console under Armbian from `/tmp`, not installed there. Not tried under muOS |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
 ## Working with git
@@ -76,8 +76,8 @@ git branch -d midi-output
 
 - **Never write to the muOS card.** Show the target disk to the user and wait for a yes before writing any image.
 - Under muOS, install nothing: put test programs in the console's `/tmp`, which is emptied at restart.
-- Only one chat at a time runs tests on the console. Check with `pidof player player-muos python3` first.
+- Only one chat at a time runs tests on the console. Check with `pidof player python3` first.
 - A test started over SSH can go on after its command is cancelled on the laptop. Check what is left on the console, and stop only your own programs.
 - The instrument plugged in is a real Yamaha Disklavier: notes and songs move its keys. Without the user's agreement, send only "all notes off" or an identity request. To test a song, disconnect the adapter in the Devices screen first, and connect it again after.
 - The user may be using the console during a test: a simulated button press acts on whatever they are doing.
-- Before saying the application is done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.
+- Before saying the application is done, in `player/` and in `egui-mali/` if it changed: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.
