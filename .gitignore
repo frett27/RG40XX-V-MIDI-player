@@ -7,3 +7,6 @@
 # System images, too large for git
 *.img
 *.img.xz
+
+# Music, chosen by player/select-aria-midi.py. Not ours: CC BY-NC-SA 4.0
+/midi/

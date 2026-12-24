@@ -4,18 +4,25 @@
 //! it: a frame can take 16 ms, more than the target for a note.
 
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::buttons::Button;
+use crate::files::{self, Entry};
 use crate::message::{note_name, Message, Parser};
 use crate::midi::{self, Device, Input, Output};
+use crate::song::{Playback, Report, Song};
 use crate::sound::{self, Command};
 
 /// Lines of the monitor.
 const LOG_ROWS: usize = 10;
 const VOLUME_MAX: u8 = 10;
 const VELOCITY_STEP: u8 = 10;
+/// Files skipped by left and right.
+const PAGE: usize = 8;
+/// Percent.
+const TEMPO_STEP: u8 = 5;
 /// Time between two looks at the MIDI ports, to see them come and go.
 const SCAN_PERIOD: Duration = Duration::from_secs(1);
 
@@ -37,6 +44,8 @@ pub enum Event {
     /// The port opened with this number went away.
     MidiLost(u32),
     Sound(sound::State),
+    /// From the song started with this number.
+    Song(u32, Report),
     Quit,
 }
 
@@ -45,13 +54,15 @@ pub enum Screen {
     Devices,
     Monitor,
     Play,
+    Files,
     Settings,
 }
 
-const SCREENS: [Screen; 4] = [
+const SCREENS: [Screen; 5] = [
     Screen::Devices,
     Screen::Monitor,
     Screen::Play,
+    Screen::Files,
     Screen::Settings,
 ];
 
@@ -67,6 +78,16 @@ pub struct LogLine {
     pub channel: Option<u8>,
     pub kind: &'static str,
     pub detail: String,
+}
+
+/// The song being played.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SongView {
+    pub path: PathBuf,
+    pub name: String,
+    pub position: Duration,
+    pub length: Duration,
+    pub is_paused: bool,
 }
 
 /// Everything the display shows.
@@ -87,6 +108,13 @@ pub struct View {
     pub setting: Setting,
     /// Buttons that hold a note, and that note.
     pub held: Vec<(Button, u8)>,
+    /// Empty at the top of the files.
+    pub folder_name: String,
+    pub files: Vec<Entry>,
+    pub file_cursor: usize,
+    pub song: Option<SongView>,
+    /// Percentage of the tempo written in the file.
+    pub tempo: u8,
     pub volume: u8,
     pub muted: bool,
     pub sound: sound::State,
@@ -101,13 +129,19 @@ pub struct App {
     output: Option<Output>,
     connection_number: u32,
     parser: Parser,
+    top_folder: PathBuf,
+    folder: PathBuf,
+    playback: Option<Playback>,
+    song_number: u32,
+    song_parser: Parser,
     /// Off once the user has disconnected the device by hand.
     auto_connect: bool,
 }
 
 impl App {
     /// `events` is given to the MIDI input, to send its messages to `run`.
-    pub fn new(sound: Sender<Command>, events: Sender<Event>) -> Self {
+    /// `files` is the folder of the MIDI files.
+    pub fn new(sound: Sender<Command>, events: Sender<Event>, files: PathBuf) -> Self {
         Self {
             view: View {
                 screen: Screen::Devices,
@@ -121,6 +155,11 @@ impl App {
                 velocity: 100,
                 setting: Setting::Channel,
                 held: Vec::new(),
+                folder_name: String::new(),
+                files: files::list(&files),
+                file_cursor: 0,
+                song: None,
+                tempo: 100,
                 volume: 8,
                 muted: false,
                 sound: sound::State::Loading,
@@ -132,6 +171,11 @@ impl App {
             output: None,
             connection_number: 0,
             parser: Parser::default(),
+            top_folder: files.clone(),
+            folder: files,
+            playback: None,
+            song_number: 0,
+            song_parser: Parser::default(),
             auto_connect: true,
         }
     }
@@ -155,6 +199,7 @@ impl App {
                     // A burst of messages needs a single drawing.
                     for event in std::iter::once(event).chain(events.try_iter()) {
                         if matches!(event, Event::Quit) {
+                            self.stop_song();
                             return self.disconnect();
                         }
                         self.handle(event);
@@ -179,7 +224,8 @@ impl App {
                 }
             }
             Event::MidiLost(number) if number == self.connection_number => self.disconnect(),
-            Event::MidiLost(_) | Event::Quit => {}
+            Event::Song(number, report) if number == self.song_number => self.follow_song(report),
+            Event::MidiLost(_) | Event::Song(..) | Event::Quit => {}
             Event::Sound(state) => {
                 self.view.sound = state;
                 self.send_gain();
@@ -195,7 +241,11 @@ impl App {
                 self.view.muted = !self.view.muted;
                 self.send_gain();
             }
-            Button::Menu => self.silence(),
+            Button::Menu => {
+                self.stop_song();
+                self.silence();
+            }
+            Button::Start => self.pause_or_play(),
             Button::VolumeUp => {
                 self.view.volume = (self.view.volume + 1).min(VOLUME_MAX);
                 self.send_gain();
@@ -208,6 +258,7 @@ impl App {
                 Screen::Devices => self.press_in_devices(button),
                 Screen::Monitor => {}
                 Screen::Play => self.press_in_play(button),
+                Screen::Files => self.press_in_files(button),
                 Screen::Settings => self.press_in_settings(button),
             },
         }
@@ -249,6 +300,134 @@ impl App {
                     velocity: self.view.velocity,
                 });
             }
+        }
+    }
+
+    fn press_in_files(&mut self, button: Button) {
+        let last = self.view.files.len().saturating_sub(1);
+        let cursor = self.view.file_cursor;
+        match button {
+            Button::Up => self.view.file_cursor = cursor.saturating_sub(1),
+            Button::Down => self.view.file_cursor = (cursor + 1).min(last),
+            Button::Left => self.view.file_cursor = cursor.saturating_sub(PAGE),
+            Button::Right => self.view.file_cursor = (cursor + PAGE).min(last),
+            Button::A => match self.view.files.get(cursor).cloned() {
+                Some(entry) if entry.is_folder => self.open_folder(entry.path),
+                Some(entry) => self.play_song(&entry),
+                None => {}
+            },
+            Button::B if self.folder != self.top_folder => {
+                let left = self.folder.clone();
+                self.open_folder(left.parent().unwrap_or(&self.top_folder).to_path_buf());
+                let index = self.view.files.iter().position(|entry| entry.path == left);
+                self.view.file_cursor = index.unwrap_or(0);
+            }
+            Button::L2 => self.set_tempo(self.view.tempo.saturating_sub(TEMPO_STEP).max(50)),
+            Button::R2 => self.set_tempo((self.view.tempo + TEMPO_STEP).min(150)),
+            _ => {}
+        }
+    }
+
+    fn open_folder(&mut self, folder: PathBuf) {
+        self.view.files = files::list(&folder);
+        self.view.file_cursor = 0;
+        self.view.folder_name = folder
+            .strip_prefix(&self.top_folder)
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.folder = folder;
+    }
+
+    fn set_tempo(&mut self, tempo: u8) {
+        self.view.tempo = tempo;
+        if let Some(playback) = &self.playback {
+            playback.set_tempo(tempo);
+        }
+    }
+
+    /// From any screen: pause the song, or play the selected file.
+    fn pause_or_play(&mut self) {
+        if let (Some(song), Some(playback)) = (&mut self.view.song, &self.playback) {
+            song.is_paused = !song.is_paused;
+            playback.pause(song.is_paused);
+        } else if self.view.screen == Screen::Files {
+            if let Some(entry) = self.view.files.get(self.view.file_cursor).cloned() {
+                if !entry.is_folder {
+                    self.play_song(&entry);
+                }
+            }
+        }
+    }
+
+    fn play_song(&mut self, entry: &Entry) {
+        self.stop_song();
+        let song = match Song::load(&entry.path) {
+            Ok(song) => song,
+            Err(error) => {
+                self.view.error = Some(format!("{}: {error}", entry.name));
+                return;
+            }
+        };
+        self.view.error = None;
+        self.view.song = Some(SongView {
+            path: entry.path.clone(),
+            name: entry.name.clone(),
+            position: Duration::ZERO,
+            length: song.length(),
+            is_paused: false,
+        });
+        self.song_parser = Parser::default();
+        let number = self.song_number;
+        let sound = self.sound.clone();
+        let device = self.output.as_ref().map(|output| output.sender().clone());
+        let events = self.events.clone();
+        let report = move |report: Report| {
+            match &report {
+                Report::Message(bytes) => {
+                    if let Some(device) = &device {
+                        device.send(bytes);
+                    }
+                    let _ = sound.send(Command::Midi(bytes.clone()));
+                }
+                Report::Release => {
+                    if let Some(device) = &device {
+                        device.release();
+                    }
+                    let _ = sound.send(Command::Silence);
+                }
+                Report::Position(_) | Report::End => {}
+            }
+            let _ = events.send(Event::Song(number, report));
+        };
+        self.playback = Some(Playback::start(song, self.view.tempo, report));
+    }
+
+    /// Its thread releases the notes before it ends.
+    fn stop_song(&mut self) {
+        // What it has reported and is not handled yet is out of date.
+        self.song_number += 1;
+        self.view.song = None;
+        if self.playback.take().is_some() {
+            self.view.notes = [0; 128];
+        }
+    }
+
+    fn follow_song(&mut self, report: Report) {
+        match report {
+            Report::Message(bytes) => {
+                for byte in bytes {
+                    if let Some(message) = self.song_parser.push(byte) {
+                        self.track(message);
+                    }
+                }
+            }
+            Report::Release => self.view.notes = [0; 128],
+            Report::Position(position) => {
+                if let Some(song) = &mut self.view.song {
+                    song.position = position;
+                }
+            }
+            Report::End => self.stop_song(),
         }
     }
 
@@ -294,17 +473,6 @@ impl App {
 
     /// Play a note of the console itself, on the device and on the synth.
     fn play(&mut self, message: Message) {
-        if let Some(output) = &mut self.output {
-            match message {
-                Message::NoteOn {
-                    channel,
-                    key,
-                    velocity,
-                } => output.note_on(channel, key, velocity),
-                Message::NoteOff { channel, key } => output.note_off(channel, key),
-                _ => {}
-            }
-        }
         let bytes = match message {
             Message::NoteOn {
                 channel,
@@ -314,14 +482,17 @@ impl App {
             Message::NoteOff { channel, key } => vec![0x80 | channel, key, 0],
             _ => return,
         };
+        if let Some(output) = &self.output {
+            output.sender().send(&bytes);
+        }
         self.send(Command::Midi(bytes));
         self.track(message);
     }
 
     /// Release every note, of the device and of the synth.
     fn silence(&mut self) {
-        if let Some(output) = &mut self.output {
-            output.all_notes_off();
+        if let Some(output) = &self.output {
+            output.sender().release();
         }
         self.send(Command::Silence);
         self.view.held.clear();
@@ -360,6 +531,8 @@ impl App {
     }
 
     fn connect(&mut self, device: &Device) {
+        // A song keeps the output it started with.
+        self.stop_song();
         self.connection_number += 1;
         match self.open(device) {
             Ok(()) => {
@@ -404,6 +577,7 @@ impl App {
     fn disconnect(&mut self) {
         self.view.error = None;
         if self.view.connected.take().is_some() {
+            self.stop_song();
             self.output = None;
             self.input = None;
             self.silence();
@@ -519,7 +693,7 @@ mod tests {
     fn app() -> (App, Receiver<Command>) {
         let (sound, commands) = mpsc::channel();
         let (events, _) = mpsc::channel();
-        (App::new(sound, events), commands)
+        (App::new(sound, events, PathBuf::new()), commands)
     }
 
     fn midi(commands: &Receiver<Command>) -> Vec<Vec<u8>> {
@@ -573,6 +747,7 @@ mod tests {
         app.press(Button::Down);
         app.press(Button::Left);
         app.press(Button::L1);
+        app.press(Button::L1);
         app.press(Button::Left);
         app.release(Button::Left);
         app.press(Button::A);
@@ -595,6 +770,39 @@ mod tests {
         app.output = None;
         let expected = [vec![0x90, 60, 100, 0x80, 60, 0], all_off()].concat();
         assert_eq!(device.between_sequences(), expected);
+    }
+
+    #[test]
+    fn menu_stops_the_song_and_releases_its_notes() {
+        // One note of 100 beats, 50 seconds.
+        let file = b"MThd\0\0\0\x06\0\0\0\x01\0\x64MTrk\0\0\0\x0d\
+            \0\x90\x3c\x50\xce\x10\x80\x3c\0\0\xff\x2f\0";
+        let path = std::env::temp_dir().join(format!("player-song-{}.mid", std::process::id()));
+        std::fs::write(&path, file).unwrap();
+        let (sound, _commands) = mpsc::channel();
+        let (events, received) = mpsc::channel();
+        let mut app = App::new(sound, events, PathBuf::new());
+        let device = Received::default();
+        app.output = Some(device.output());
+        app.play_song(&Entry {
+            path: path.clone(),
+            name: "test".into(),
+            is_folder: false,
+        });
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(app.view.error, None);
+        app.handle(received.recv().unwrap());
+        assert_eq!(app.view.notes[60], 1);
+        app.press(Button::Menu);
+        assert_eq!(app.view.song, None);
+        // Late reports of the stopped song.
+        for event in received.try_iter() {
+            app.handle(event);
+        }
+        assert_eq!(app.view.notes, [0; 128]);
+        app.output = None;
+        let note = [0x90, 60, 80, 0x80, 60, 0];
+        assert!(device.between_sequences().starts_with(&note));
     }
 
     #[test]
