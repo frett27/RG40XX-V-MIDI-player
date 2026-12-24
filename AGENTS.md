@@ -67,10 +67,10 @@ git branch -d midi-output
 - [x] Processor load with many voices on the console: 71% of one core on a dense piece, no dropout. Still to do: 30 minutes
 - [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
 - [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
-- [ ] The user's opinion of a MIDI file played on the Disklavier: notes, pedals, timing
+- [x] A MIDI file played on the Disklavier: judged fine by the user on 2026-12-24
 - [x] First start of the Armbian image: screen, GPU, Wi-Fi, SSH
 - [x] Under Armbian, tried by hand: sound, buttons, MIDI files played to the adapter
-- [ ] Audio dropouts under Armbian, now only possible with the speaker on (SND-9): 26 in 8 minutes, in bursts. Probable cause, not proven: the `ondemand` processor setting, which starts at 480 MHz. To try: `performance`
+- [ ] Audio dropouts under Armbian, speaker on: cause found and corrected on 2026-12-24, see [Processor speed](bsp/README.md#processor-speed). To be confirmed by the user's ear and by the 30-minute test
 - [x] Interface on the console under Armbian, drawn by the GPU
 - [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Automatic start works on the console, the rest is to be tried
 
