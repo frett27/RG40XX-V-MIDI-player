@@ -24,7 +24,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 pub enum Command {
     /// Raw MIDI bytes.
     Midi(Vec<u8>),
-    /// 0 to 1. MIDI messages are still followed at 0.
+    /// 0 to 1. At 0 nothing is computed, but MIDI messages are still followed.
     Volume(f32),
     /// Release every note.
     Silence,
@@ -63,6 +63,7 @@ pub struct Sound {
     pcm: PCM,
     mix: Vec<f32>,
     samples: Vec<i16>,
+    is_muted: bool,
 }
 
 impl Sound {
@@ -102,6 +103,7 @@ impl Sound {
             pcm,
             mix: vec![0.0; PERIOD * 2],
             samples: vec![0; PERIOD * 2],
+            is_muted: false,
         })
     }
 
@@ -109,20 +111,42 @@ impl Sound {
     pub fn play(&mut self, commands: &Receiver<Command>) -> Result<()> {
         realtime::prioritize();
         loop {
-            loop {
-                match commands.try_recv() {
-                    Ok(Command::Midi(bytes)) => send(&mut self.synth, &bytes),
-                    Ok(Command::Volume(level)) => self.synth.set_gain(self.gain * level),
-                    Ok(Command::Silence) => all_notes_off(&mut self.synth),
-                    Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => {
-                        all_notes_off(&mut self.synth);
-                        return self.finish(0.5);
-                    }
+            let command = if self.is_muted {
+                commands.recv().map_err(TryRecvError::from)
+            } else {
+                commands.try_recv()
+            };
+            match command {
+                Ok(Command::Midi(bytes)) => send(&mut self.synth, &bytes),
+                Ok(Command::Volume(level)) => {
+                    self.synth.set_gain(self.gain * level);
+                    self.mute(level == 0.0)?;
+                }
+                Ok(Command::Silence) => all_notes_off(&mut self.synth),
+                Err(TryRecvError::Empty) => self.render()?,
+                Err(TryRecvError::Disconnected) if self.is_muted => return Ok(()),
+                Err(TryRecvError::Disconnected) => {
+                    all_notes_off(&mut self.synth);
+                    return self.finish(0.5);
                 }
             }
-            self.render()?;
         }
+    }
+
+    /// Stop or start the audio device. The instruments and the pedals stay up
+    /// to date in between, but notes from before are not heard afterwards.
+    fn mute(&mut self, is_muted: bool) -> Result<()> {
+        if is_muted == self.is_muted {
+            return Ok(());
+        }
+        self.is_muted = is_muted;
+        if is_muted {
+            self.pcm.drop()?;
+        } else {
+            all_sound_off(&mut self.synth);
+            self.pcm.prepare()?;
+        }
+        Ok(())
     }
 
     /// Play a short arpeggio, to check the speaker without any MIDI device.
@@ -199,6 +223,13 @@ fn all_notes_off(synth: &mut Synth) {
     }
 }
 
+/// Cut every note at once, on all channels. The pedals do not move.
+fn all_sound_off(synth: &mut Synth) {
+    for channel in 0..16 {
+        send(synth, &[0xb0 | channel, 120, 0]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,5 +266,17 @@ mod tests {
         all_notes_off(&mut synth);
         peak(&mut synth, 5);
         assert_eq!(synth.active_voices(), 0);
+    }
+
+    #[test]
+    fn notes_played_while_muted_are_not_heard_afterwards() {
+        let mut synth = synth();
+        for key in 0..100 {
+            send(&mut synth, &[0xb0, 64, 127, 0x90, key, 100]);
+        }
+        all_sound_off(&mut synth);
+        assert_eq!(peak(&mut synth, 1), 0.0);
+        send(&mut synth, &[0x90, 60, 100]);
+        assert!(peak(&mut synth, 1) > 0.01);
     }
 }
