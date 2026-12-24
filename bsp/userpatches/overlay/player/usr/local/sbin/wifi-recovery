@@ -1,0 +1,18 @@
+#!/bin/sh
+# After a restart, the Wi-Fi chip sometimes does not answer its driver ("failed
+# to download firmware"), and there is no wlan0. Removing its bus and adding it
+# again resets the chip.
+cd /sys/bus/platform/drivers/sunxi-mmc || exit 1
+
+for attempt in 1 2 3; do
+	for second in 1 2 3 4 5 6 7 8; do
+		[ -e /sys/class/net/wlan0 ] && exit 0
+		sleep 1
+	done
+	echo "No wlan0: reset of the Wi-Fi chip, attempt $attempt"
+	echo 4021000.mmc >unbind
+	sleep 1
+	echo 4021000.mmc >bind
+done
+sleep 8
+[ -e /sys/class/net/wlan0 ]

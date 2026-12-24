@@ -61,7 +61,7 @@ The image is written to `output/images/` in the Armbian folder.
 2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons. *Done on 2026-12-24: all work, sound and buttons tried by the user.*
 3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`. *Done on 2026-12-24: the DOREMiDi adapter is detected, and MIDI files play to it.*
 4. **Add our layer**: see [Image with `player`](#image-with-player). *Same content installed over SSH on the base image: `player` starts alone after a restart. The complete image is not started yet.*
-5. **Measure the start-up time** against the target. *First measure, from the start of the kernel: `player` is launched at 11 s, opens the screen at 22 s and the sound at 30 s.*
+5. **Measure the start-up time** against the target. *Done, see [Start-up time](#start-up-time).*
 
 ## Image with `player`
 
@@ -72,12 +72,15 @@ The image is written to `output/images/` in the Armbian folder.
 | `/usr/local/bin/player` | Normal ARM64 build |
 | Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
 | `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
-| `player.service` | Starts `player` at power-on, and again 2 s after a crash (SYS-1). No login prompt on the screen |
+| `player.service` | Starts `player` at power-on, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
+| `player-first.service` | Makes the other services wait for the first image, 15 s at most |
+| `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 5 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
 | Speaker | `player-mixer` sets its level. It replaces the script of Armbian, which fails because it uses control names that `amixer sset` does not know |
+| Stick light | Off. Armbian shows a rainbow, which takes 17% of a core |
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
 | SSH | `root`, only with the key put in the image. No question at the first login |
 
-It needs the ARM64 build of `player` and the music in `midi/`. Then, with the SSH public key that will open the console:
+It builds `player`, and needs `cross` and the music in `midi/`. With the SSH public key that will open the console:
 
 ```bash
 bsp/build-player-image.sh ~/.ssh/id_rsa.pub
@@ -95,3 +98,20 @@ ssh root@<console> 'cat > /usr/local/bin/player.new && chmod +x /usr/local/bin/p
 Its messages are in `journalctl -u player`.
 
 The console also has an HDMI output. If the interface goes to the wrong screen, `SLINT_DRM_OUTPUT=list player gui` shows the names, and `SLINT_DRM_OUTPUT=<name>` chooses one.
+
+## Start-up time
+
+Measured on 2026-12-24, in seconds from the start of Linux. Add 6.4 s for what comes before it: the bootloader, and the reading of the kernel.
+
+| Step | At first | Now |
+| --- | --- | --- |
+| `player` is launched | 11 | 7 |
+| First image, MIDI usable | 24 to 29 | 13 |
+| Sound ready | 29 to 30 | 21 |
+| SSH | 17 | 28, then the Wi-Fi connects |
+
+The limit is the card, read at 23 MB/s: the libraries of the first image are 84 MB, and the SoundFont is 142 MB.
+
+- `player` loads the SoundFont after the first image.
+- Reading the libraries before `player` starts was tried: it does not help, because the system already reads the card at that moment.
+- Next gain, not tried: 49 of the 84 MB are LLVM, which the Mesa of Debian needs to load but our GPU driver does not use. A Mesa built without it would save about 2 s.

@@ -18,6 +18,9 @@ use crate::buttons;
 use crate::screens;
 use crate::sound;
 
+/// Created after the first image. On the console, the other services wait for it
+/// (`player-first.service`).
+const DRAWN_FILE: &str = "/run/player-drawn";
 /// The sound does not wait longer for a display that draws nothing.
 const DISPLAY_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -137,6 +140,8 @@ impl Gui {
             if let Some(drawn) = self.drawn.take() {
                 println!("First image");
                 let _ = drawn.send(());
+                // Only root can, as on the console.
+                let _ = std::fs::write(DRAWN_FILE, "");
             }
         }
         if let Some(view) = self.latest.lock().unwrap().take() {

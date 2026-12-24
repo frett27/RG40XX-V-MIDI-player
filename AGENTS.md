@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | 18:20: Armbian on the spare card starts `player` alone (installed over SSH). Sound, buttons and adapter confirmed by the user. Audio dropouts being looked at. Complete image with `player` not started yet |
+| System image | `bsp/` | 18:45: Armbian on the spare card starts `player` alone (installed over SSH). Sound, buttons and adapter confirmed by the user. Start-up made faster, see [Start-up time](bsp/README.md#start-up-time). Complete image with `player` not started yet |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. New build with real-time threads: played to the speaker only |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 

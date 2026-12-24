@@ -1,15 +1,24 @@
 [Unit]
 Description=MIDI player
-After=rg40xxv-audio.service
-# Always try again: the screen or the sound may not be ready yet.
+# Start before the network and the other services: they all read the card at
+# the same time, and the card is slow.
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service systemd-journald.socket
+Conflicts=shutdown.target
+Before=shutdown.target
 StartLimitIntervalSec=0
 
 [Service]
-# Card 0 is the internal sound, as in rg40xxv-audio.
+# `player` looks for the screen and the buttons only once. If one is missing,
+# it starts all the same.
+ExecStartPre=-/usr/bin/udevadm wait --timeout=10 \
+    /dev/dri/card0 /dev/dri/renderD128 /dev/snd/controlC0 \
+    /dev/input/by-path/platform-rocknix-singleadc-joypad-event-joystick \
+    /dev/input/by-path/platform-gpio-keys-volume-event
 ExecStart=/usr/local/bin/player gui --audio plughw:0
 Environment=HOME=/root
 Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target
