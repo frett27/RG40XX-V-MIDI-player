@@ -35,7 +35,7 @@ An Anbernic RG40XX V starts into `player`: a MIDI box that talks to an instrumen
 | `bsp/` | Armbian image, boot, services |
 | `midi/` | Piano library, not in git |
 
-muOS is the test bench. The product system is Armbian on a spare card. Never write the muOS card.
+The product system is Armbian on a spare card. Never write the card of the original system.
 
 ## Git
 
@@ -116,7 +116,7 @@ lsblk -o NAME,SIZE,LABEL,MODEL,TRAN
 sudo bsp/write-card.sh ~/.cache/rg40xxv-bsp/card.img /dev/<card>
 ```
 
-Never write the muOS card. Never guess the disk name.
+Never write the card of the original system. Never guess the disk name.
 
 To change the start-up picture: `bsp/make-splash.py`, then rebuild the image. See [bsp/README.md](../../../bsp/README.md#start-up-picture-and-logs).
 

@@ -30,7 +30,7 @@ The console starts directly into the application, without a game menu. Holding M
 | --- | --- | --- |
 | SoC | Allwinner H700, 4 × Cortex-A53, up to 1.5 GHz | Target `aarch64-unknown-linux-gnu` |
 | RAM | 1 GB, **LPDDR4** on our unit (`dram_type` 8, read on the console) | The bootloader must match the RAM type |
-| Screen | 4", 640 × 480, two panel versions. muOS reports `lcd_type=old` on our unit, probably version 1 | The device tree must match the panel version |
+| Screen | 4", 640 × 480, two panel versions. Our unit reports `lcd_type=old`, probably version 1 | The device tree must match the panel version |
 | USB | One USB-C port, USB 2.0, host or device, also used to charge | See below |
 | Audio | One internal speaker (mono) and a 3.5 mm jack | Synth output, see [Sound](#sound) |
 | Storage | 2 microSD slots, no internal storage used | The system lives entirely on a card |
@@ -65,7 +65,7 @@ RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of th
   | Tested | Detection, opening the ports, sending 54 bytes |
   | Not tested on the laptop | Reception, and the signal on the DIN plugs: no reply from the DIN side. Both confirmed later on the console by the user |
 
-- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS.
+- Checked on the console on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, and `player` lists the input and the output.
 
 - MIDI output checked on the console on 2026-12-24, with the byte counter of the kernel: connection, notes, chord, Menu with a note held, and exit with a note held each send exactly the expected bytes. What reaches the instrument is not checked yet: it did not answer an identity request.
 
@@ -222,22 +222,21 @@ To be measured on the console.
 - At most 28 voices at once: the synth uses one core, and on the console a voice takes about 2.3% of it, measured on 2026-12-24 (28 voices: 66%, 32: 75%). This needs the compiler settings of `player/.cargo/config.toml`; without them, 32 voices take 99%. With 64 voices, piano pieces with the pedal made thousands of dropouts. When the limit is reached, the synth drops a voice; the instrument still gets every note. These figures are from before the faster version of the synth, which takes about a quarter to a third less time on the console; the limit has not been raised.
 - The sound and MIDI threads run with real-time priority, which needs root.
 - Audio output through ALSA, with the same library as MIDI.
-- Display: [egui](https://github.com/emilk/egui) 0.38, drawn by the GPU (Mali-G31) with OpenGL ES, on the whole screen, without X11 or Wayland. Our own library [egui-mali](egui-mali/README.md) connects it to the screen: through KMS/DRM with `panfrost` and Mesa on the dedicated system, through the Mali driver under muOS.
+- Display: [egui](https://github.com/emilk/egui) 0.38, drawn by the GPU (Mali-G31) with OpenGL ES, on the whole screen, without X11 or Wayland. Our own library [egui-mali](egui-mali/README.md) connects it to the screen through KMS/DRM with `panfrost` and Mesa.
 - egui replaced Slint on 2026-12-24. Slint put the compiled program under GPLv3; egui has a permissive licence. On the console, the load of the display and the memory are about the same.
 - The interface names the GPU in use, because Mesa can fall back to the processor silently.
 - Buttons: Linux input devices (`evdev`), with the codes of the console's device tree. They do not go through the display thread, which can wait up to 16 ms for the screen.
 
 ### `bsp/`
 
-muOS is the test bench for MIDI and sound; the product runs on a dedicated system. Base: **Armbian**, kernel 7.3, from the board `anbernic-rg40xxv-ddr3` with our own LPDDR4 bootloader settings (see [bsp/README.md](bsp/README.md)). This board was added in December 2026 and its author reports tests on a real RG40XX V for USB host, display, audio, joypad and Wi-Fi.
+The product runs on a dedicated system. Base: **Armbian**, kernel 7.3, from the board `anbernic-rg40xxv-ddr3` with our own LPDDR4 bootloader settings (see [bsp/README.md](bsp/README.md)). This board was added in December 2026 and its author reports tests on a real RG40XX V for USB host, display, audio, joypad and Wi-Fi.
 
 | Option | For | Against | Decision |
 | --- | --- | --- | --- |
-| Armbian | Recent kernel, USB MIDI driver enabled, this console model | Very recent; the main branch only has the LPDDR3 board, so our LPDDR4 settings are untested | **Target**, on the spare card |
-| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface needs another way to the screen there; built around a game menu | **Test bench** |
+| Armbian | Recent kernel, USB MIDI driver enabled, this console model | Very recent; the main branch only has the LPDDR3 board, so our LPDDR4 settings are untested | **Chosen**, on a spare card |
 | Buildroot | Smallest, fastest start | Every console patch has to be carried here | Later, if start-up is too slow |
 
-**The muOS card is never overwritten.** The BSP goes on a separate microSD card; putting the muOS card back restores the console.
+**The card of the original system is never overwritten.** The BSP goes on a separate microSD card; putting the original card back restores the console.
 
 ## Milestones
 
@@ -265,7 +264,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 | 3 | Is the panel version 1? (the RAM is LPDDR4) | Version 1, from `lcd_type=old` |
 | 4 | Is a second microSD card available for the BSP? | Yes, confirmed |
 | 5 | How much current can the console supply on USB-C? | Low-power devices only until measured |
-| 6 | Are the proposed screens and buttons right? | Yes; seen on the console, except that the real A and B buttons are still to be checked under muOS |
+| 6 | Are the proposed screens and buttons right? | Yes; seen on the console |
 
 ## Sources
 
