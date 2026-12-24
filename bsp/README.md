@@ -58,8 +58,8 @@ The image is written to `output/images/` in the Armbian folder.
 ## Steps
 
 1. **Identify the console** from muOS over SSH: RAM type and panel version. *Done, see [Our console](#our-console).*
-2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons. *Started on 2026-12-24: screen, GPU, Wi-Fi and SSH work. Sound and buttons are detected, to be tried by hand.*
-3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`.
+2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons. *Done on 2026-12-24: all work, sound and buttons tried by the user.*
+3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`. *Done on 2026-12-24: the DOREMiDi adapter is detected, and MIDI files play to it.*
 4. **Add our layer**: see [Image with `player`](#image-with-player). *Same content installed over SSH on the base image: `player` starts alone after a restart. The complete image is not started yet.*
 5. **Measure the start-up time** against the target. *First measure, from the start of the kernel: `player` is launched at 11 s, opens the screen at 22 s and the sound at 30 s.*
 

@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | 18:10: Armbian started on the spare card, and `player` starts alone at power-on (installed over SSH). To try by hand: sound, buttons, adapter. Complete image with `player` not started yet |
+| System image | `bsp/` | 18:20: Armbian on the spare card starts `player` alone (installed over SSH). Sound, buttons and adapter confirmed by the user. Audio dropouts being looked at. Complete image with `player` not started yet |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. New build with real-time threads: played to the speaker only |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
@@ -67,8 +67,9 @@ git branch -d midi-output
 - [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
 - [ ] The user's opinion of a MIDI file played on the Disklavier: notes, pedals, timing
 - [x] First start of the Armbian image: screen, GPU, Wi-Fi, SSH
-- [ ] Under Armbian, tried by hand: sound, buttons, adapter
-- [ ] Interface on the console under Armbian, drawn by the GPU (done under muOS)
+- [x] Under Armbian, tried by hand: sound, buttons, MIDI files played to the adapter
+- [ ] Audio dropouts under Armbian: 26 in 8 minutes, in bursts. Probable cause, being tried: the `ondemand` processor setting, which starts at 480 MHz
+- [x] Interface on the console under Armbian, drawn by the GPU
 - [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Automatic start works on the console, the rest is to be tried
 
 ## Rules
