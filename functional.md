@@ -1,0 +1,252 @@
+# Functional specification
+
+Status: draft, 2026-12-24. The current state and the remaining work are in [AGENTS.md](AGENTS.md).
+Points marked **(to confirm)** are assumptions; they are collected in [Open questions](#open-questions).
+
+## Purpose
+
+Turn an Anbernic RG40XX V handheld into a standalone MIDI box. A USB MIDI device is plugged into the console, which can:
+
+- **listen**: receive what the device sends, show it, and play it as sound on the internal speaker;
+- **control**: send notes and commands to the device, from the buttons or from a MIDI file.
+
+The console starts directly into the application, without a game menu.
+
+## System overview
+
+```text
+ DOREMiDi USB to            RG40XX V
+ MIDI adapter, then  USB-C  +--------------------------------------+
+ the instrument   <-------> | bsp/     Linux, drivers, auto-start  |
+                     OTG    | player/  Rust application            |
+                    adapter |   MIDI in/out - synth - screen - keys|
+                            +------------------+-------------------+
+                                               | speaker, headphones
+```
+
+## Hardware
+
+| Item | Value | Effect on the project |
+| --- | --- | --- |
+| SoC | Allwinner H700, 4 × Cortex-A53, up to 1.5 GHz | Target `aarch64-unknown-linux-gnu` |
+| RAM | 1 GB, **LPDDR4** on our unit (`dram_type` 8, read on the console) | The bootloader must match the RAM type |
+| Screen | 4", 640 × 480, two panel versions. muOS reports `lcd_type=old` on our unit, probably version 1 | The device tree must match the panel version |
+| USB | One USB-C port, USB 2.0, host or device, also used to charge | See below |
+| Audio | One internal speaker (mono) and a 3.5 mm jack | Synth output, see [Sound](#sound) |
+| Storage | 2 microSD slots, no internal storage used | The system lives entirely on a card |
+| Controls | D-pad, A B X Y, L1 L2 R1 R2, one stick, Select, Start, Menu, volume, power | User interface |
+| Network | Wi-Fi, Bluetooth (RTL8821CS) | Development access |
+
+### Consequences of the single USB-C port
+
+- With a MIDI device plugged in, the console is the USB **host**: it needs a USB-C OTG adapter, and it powers the device from its 3200 mAh battery.
+- The laptop and the MIDI device cannot be plugged in at the same time. Development therefore goes through **SSH over Wi-Fi**.
+- Charging while a MIDI device is connected is not assumed to work.
+
+## Supported MIDI devices
+
+**First device: a DOREMiDi USB to MIDI adapter**, model MTU-10 **(to confirm)**. It gives the console one DIN MIDI input and one DIN MIDI output, 16 channels each.
+
+```text
+RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of the instrument
+                                                  -- MIDI IN  <-- MIDI OUT of the instrument
+```
+
+- Checked on the laptop (Linux 7.0) on 2026-12-24:
+
+  | Item | Value |
+  | --- | --- |
+  | USB ID and name | `1a86:ccff`, `DOREMiDi-FFCC` |
+  | USB class | Audio / MIDI Streaming 1.0, full speed, bulk endpoints of 8 bytes |
+  | Linux driver | `snd-usb-audio`, no special handling |
+  | ALSA ports | 1 input and 1 output, on the same raw MIDI device |
+  | Power | From USB, 100 mA maximum declared |
+  | Tested | Detection, opening the ports, sending 54 bytes |
+  | Not tested | Reception, and the signal on the DIN plugs: no reply from the DIN side |
+
+- Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). `player listen` ran for 40 seconds without a dropout, using 40 MB of memory and about 28% of one core **with no note playing**. Load with many notes is still to be measured.
+
+- The ALSA card number (`hw:2` on the laptop, `hw:3` on the console) changes with the machine and the plugging order. To find the adapter again (CON-4), use its USB ID or its card name `DOREMiDiFFCC`.
+- The MTU-10 is sold as class compliant and powered by USB.
+- It must be a USB MIDI **interface**. The DOREMiDi "USB MIDI Host" boxes (UMH-10, UMH-21, DUH-10) are meant for USB instruments. They replace the computer, so they are not a substitute for the MTU-10.
+
+Consequences of the DIN link:
+
+- The console sees the adapter, not the instrument: the name shown is the adapter's, and an instrument that is off or unplugged from the DIN side cannot be detected.
+- DIN MIDI carries 31,250 bits/s: a 3-byte message takes about 1 ms. A 10-note chord is therefore spread over about 10 ms, and the full safety sequence (CC 123 and CC 120 on 16 channels) takes about 31 ms.
+
+Other class-compliant USB MIDI 1.0 devices (see `datasheet/USB_MIDI_Class_1.0.pdf`) should work the same way, without a vendor driver.
+
+The instrument behind the adapter is not chosen yet. The 16-channel coil board in `2026-12-23_coil_controller_for_midi` would fit: DIN MIDI, channel 1, notes 36 to 51 at address 0.
+
+## Functional requirements
+
+Priority: **1** first usable version, **2** next, **3** later.
+
+### Connection
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| CON-1 | List the MIDI inputs and outputs, with their names. | 1 |
+| CON-2 | Detect plugging and unplugging without a restart. | 1 |
+| CON-3 | Select a device automatically when it is the only one. | 1 |
+| CON-4 | Reconnect to the last device used when it comes back. | 2 |
+
+### Listen
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| LIS-1 | Decode Note On/Off, Control Change, Program Change, Pitch Bend, Aftertouch, SysEx and real-time messages. | 1 |
+| LIS-2 | Show the messages live: channel, type, values. | 1 |
+| LIS-3 | Show the active notes on a keyboard view. | 2 |
+| LIS-4 | Record the received events to a `.mid` file. | 3 |
+
+### Sound
+
+The console makes the sound itself, with a built-in synth. MIDI carries notes, not audio.
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| SND-1 | Play the notes received from the device on the internal speaker. | 1 |
+| SND-2 | Also play the notes sent by the console, from the buttons or a `.mid` file. | 1 |
+| SND-3 | Set the volume with the volume keys, and mute the synth without stopping MIDI. | 1 |
+| SND-4 | Follow Program Change: each channel plays its own instrument (General MIDI). | 1 |
+| SND-5 | Play in the headphones when they are plugged in, with the speaker off. | 1 |
+| SND-6 | Work without any MIDI device plugged in: the buttons play the synth. | 1 |
+| SND-7 | "All notes off" (CTL-2) also silences the synth. | 1 |
+| SND-8 | Choose another SoundFont (`.sf2`) from the card. | 2 |
+
+- The speaker is small, so low notes will be weak. The notes 36 to 51 of the coil board are 65 to 156 Hz; a transpose setting for the synth only may be needed after listening tests.
+- If the instrument also makes its own sound, both are heard. SND-3 is there for that case.
+
+### Control
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| CTL-1 | Send notes from the console buttons, with a selectable channel, octave and velocity. | 1 |
+| CTL-2 | Send "all notes off" on every channel with one button, from any screen. | 1 |
+| CTL-3 | Send Control Change and Program Change. | 2 |
+| CTL-4 | Play a `.mid` file from the card to the device: play, pause, stop, tempo. | 2 |
+| CTL-5 | Send Pitch Bend or a Control Change from the stick. | 3 |
+
+### System
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| SYS-1 | Start the application at power-on, and restart it if it crashes. | 1 |
+| SYS-2 | Show the battery level. | 2 |
+| SYS-3 | Shut down cleanly with the power button. | 1 |
+| SYS-4 | Keep the settings after power-off. | 2 |
+| SYS-5 | Allow an update of the application over SSH, without writing the card again. | 1 |
+
+### Safety of the controlled device
+
+A lost Note Off can leave a note playing, or a coil powered.
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| SAF-1 | On stop, pause, device change, exit and shutdown: send Note Off for each active note, then CC 123 and CC 120. | 1 |
+| SAF-2 | After a crash, send the same sequence at restart, before anything else. | 1 |
+| SAF-3 | After a reconnection, send the same sequence before any new note. | 1 |
+
+The console cannot send anything once the cable is unplugged or the battery is empty. A device that drives power loads needs its own time limit.
+
+## User interface
+
+Proposed screens, on 640 × 480 **(to confirm)**:
+
+1. **Devices**: list of ports, connection state. *Written, MIDI inputs only.*
+2. **Monitor**: live messages, active notes. *Written.*
+3. **Play**: notes from the buttons. *Written, for the synth only: nothing is sent to the device yet.*
+4. **Files**: `.mid` list and transport.
+5. **Settings**: channel, octave, velocity, SoundFont, volume.
+
+| Control | Action |
+| --- | --- |
+| L1 / R1 | Previous / next screen |
+| Select | Mute / unmute the synth |
+| D-pad | Move, change a value |
+| A / B | Confirm / back |
+| Start | Play / pause |
+| Menu | All notes off (CTL-2) |
+| Volume | Synth volume |
+| Power | Shut down |
+
+In the **Play** screen, the D-pad and A B X Y send notes instead, and L2 / R2 change the octave.
+
+## Performance targets
+
+To be measured on the console.
+
+| Item | Target |
+| --- | --- |
+| MIDI input to synth sound | 20 ms or less |
+| Button press to MIDI output, software part | 10 ms or less |
+| `.mid` playback jitter, at the console output (before the DIN link) | 2 ms or less |
+| Power-on to application ready, including loading the 142 MB SoundFont from the card | 20 s or less |
+| Audio | No audible dropout in 30 minutes with 32 voices |
+
+## Technical choices
+
+### `player/`
+
+- Rust, built with `cross` in Docker for `aarch64-unknown-linux-gnu`.
+- MIDI through ALSA **raw MIDI**. The kernel configuration of the chosen BSP does not list the ALSA sequencer, which common Rust MIDI crates such as `midir` need on Linux.
+- MIDI in and out, audio, and display run in separate threads, so that the display never delays MIDI.
+- Synth: [`fluidsynth-rs`](https://github.com/frett27/fluidsynth-rs) 0.1.0, pure Rust, MIT licence, no C library to cross-compile.
+- Sounds: **FluidR3 GM** (Frank Wen, MIT licence), a General MIDI SoundFont of 142 MB, from the Debian/Ubuntu package `fluid-soundfont-gm`.
+- Memory with this SoundFont, measured on the laptop: about 155 MB while playing, 294 MB at peak while loading. The console has 1 GB.
+- At most 64 voices at once, to protect the console's slower cores. To be adjusted after measuring on the console.
+- Audio output through ALSA, with the same library as MIDI.
+- Display: [Slint](https://slint.dev) 1.19, drawn by the GPU (Mali-G31) with OpenGL ES, directly on KMS/DRM, without X11 or Wayland. The GPU driver is `panfrost` (kernel) with Mesa; the kernel configuration of the chosen BSP enables it. muOS cannot run this interface: its kernel has no `panfrost`.
+- Slint has no processor-drawn fallback here, and the interface names the GPU in use, because Mesa can fall back to the processor silently.
+- Slint is under GPLv3, or a paid licence for a closed-source product on an embedded device. **Distributing `player` therefore means publishing its source under GPLv3**, or paying.
+- Buttons: Linux input devices (`evdev`), with the codes of the console's device tree. They do not go through the display thread, which can wait up to 16 ms for the screen.
+
+### `bsp/`
+
+muOS is the test bench for MIDI and sound; the product runs on a dedicated system. Base: **Armbian**, kernel 7.3, from the board `anbernic-rg40xxv-ddr3` with our own LPDDR4 bootloader settings (see [bsp/README.md](bsp/README.md)). This board was added in December 2026 and its author reports tests on a real RG40XX V for USB host, display, audio, joypad and Wi-Fi.
+
+| Option | For | Against | Decision |
+| --- | --- | --- | --- |
+| Armbian | Recent kernel, USB MIDI driver enabled, this console model | Very recent; the main branch only has the LPDDR3 board, so our LPDDR4 settings are untested | **Target**, on the spare card |
+| muOS | Already on the console; USB MIDI, sound and SoundFonts work without any change | Old kernel 4.9.170; no `/dev/dri`, so the interface cannot run there; built around a game menu | **Test bench**, command line only |
+| Buildroot | Smallest, fastest start | Every console patch has to be carried here | Later, if start-up is too slow |
+
+**The muOS card is never overwritten.** The BSP goes on a separate microSD card; putting the muOS card back restores the console.
+
+## Milestones
+
+| # | Content | Done when |
+| --- | --- | --- |
+| 0 | Documentation, datasheets, build chain | `player` builds for ARM64 with `cross` (**done**) |
+| 1 | Identify the RAM (**done**) and the panel, start the BSP from a separate card | SSH works over Wi-Fi, the speaker plays a test sound, and `player` lists the DOREMiDi adapter |
+| 2 | First usable version, with sound: all priority 1 requirements | A device is monitored and controlled from the console, and its notes are heard on the internal speaker |
+| 3 | `.mid` playback and the rest of priority 2 | Performance targets measured |
+| 4 | Recording, stick, faster start-up: priority 3 | — |
+
+## Out of scope
+
+- Games and emulators.
+- Bluetooth MIDI and network MIDI.
+- MIDI 2.0.
+- The console seen as a MIDI device by a computer. The hardware allows it, so it can be added later.
+
+## Open questions
+
+| # | Question | Assumption used here |
+| --- | --- | --- |
+| 1 | Should the speaker play the notes sent by the console as well as those received? | Yes, both, with a mute |
+| 2 | Is the DOREMiDi adapter an MTU-10, and which instrument is behind it? | MTU-10; any DIN MIDI instrument |
+| 3 | Is the panel version 1? (the RAM is LPDDR4) | Version 1, from `lcd_type=old` |
+| 4 | Is a second microSD card available for the BSP? | Yes, confirmed |
+| 5 | How much current can the console supply on USB-C? | Low-power devices only until measured |
+| 6 | Are the proposed screens and buttons right? | Yes |
+
+## Sources
+
+- Armbian support for this console: [#11889](https://github.com/armbian/build/pull/11889), [#11912](https://github.com/armbian/build/pull/11912), and the [board file](https://github.com/armbian/build/blob/main/config/boards/anbernic-rg40xxv-ddr3.csc)
+- Console characteristics: [Handhelds Wiki](https://handhelds.wiki/Anbernic_RG40XX_V)
+- MIDI adapter: [DOREMiDi MTU-10](https://www.doremidi.cn/h-pd-18.html), [USB MIDI Host boxes](https://www.doremidi.club/questions/6)
+- USB MIDI modules for the 4.9.170 kernel: [m8c-rg35xx-knulli](https://github.com/jamesMcMeex/m8c-rg35xx-knulli)
+- Datasheets: see [README.md](README.md#datasheets)

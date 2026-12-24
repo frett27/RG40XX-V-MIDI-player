@@ -1,0 +1,28 @@
+[package]
+name = "player"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+alsa = "0.9"
+evdev = "0.13"
+fluidsynth-rs = "0.1.0"
+
+# The display. Only the OpenGL renderer is enabled: without a working GPU
+# driver the program must fail, not draw slowly on the processor.
+#
+# Console: full screen through KMS/DRM, without X11 or Wayland.
+[target.'cfg(target_arch = "aarch64")'.dependencies.slint]
+version = "1.19"
+default-features = false
+features = ["std", "compat-1-18", "renderer-femtovg", "backend-linuxkms"]
+
+# Laptop: the same interface in a window.
+[target.'cfg(not(target_arch = "aarch64"))'.dependencies.slint]
+version = "1.19"
+default-features = false
+features = ["std", "compat-1-18", "renderer-femtovg", "backend-winit"]
+
+[build-dependencies]
+slint-build = "1.19"

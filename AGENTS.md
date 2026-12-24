@@ -1,0 +1,76 @@
+# Project guide for every chat
+
+Several chats work on this project at the same time. Read this file before changing anything, and update it when a fact, a decision or a state below changes.
+
+## Where things are written
+
+| Subject | Single source |
+| --- | --- |
+| What the product does, decisions, milestones | `functional.md` |
+| Console facts, system image, build and install | `bsp/README.md` |
+| Building and using the application, datasheets | `README.md` |
+| Who does what, current state | this file |
+
+Do not copy a fact from one document into another: link to it.
+
+## Plan
+
+1. **muOS is the test bench**, today: MIDI, sound and processor load, with the command-line part of `player`.
+2. **Armbian on the spare card is the target**: the screen interface runs only there. Do not write a second display for muOS.
+
+## Streams
+
+Each chat works on its own branch, in its own folder: see [Working with git](#working-with-git). In this table, change only the row of your stream.
+
+| Stream | Folder | State on 2026-12-24, 16:40 |
+| --- | --- | --- |
+| System image | `bsp/` | LPDDR4 configuration written, first image being built in `~/.cache/rg40xxv-bsp/armbian-build` |
+| Application | `player/` | Synth, MIDI input and interface written, 13 tests pass, ARM64 build done |
+| Documents, console tests | root files | MIDI adapter detected on the console under muOS |
+
+## Working with git
+
+The repository is local, without a remote. The project folder always stays on `main`: **do not edit files, switch branch, stash or reset there**. Other chats and the image build read it while they run.
+
+Start a task, from the project folder. Use a short name for the task, here `midi-output`:
+
+```bash
+git worktree list                                         # tasks in progress
+git worktree add .worktrees/midi-output -b midi-output main
+```
+
+Then edit, build and commit only in `.worktrees/midi-output`. Make small commits that each do one thing.
+
+Finish the task:
+
+```bash
+# In .worktrees/midi-output: take what the others merged, then run the checks again
+git merge main
+
+# In the project folder
+git merge --no-ff midi-output
+git worktree remove .worktrees/midi-output                # also frees its build files, several GB
+git branch -d midi-output
+```
+
+- If a merge conflicts, solve it in the worktree, never in the project folder. Keep the other chat's intent; if both cannot be kept, ask the user.
+- If the project folder has uncommitted changes, they belong to someone else: do not commit or discard them, tell the user.
+- Never force: no `git worktree remove --force`, `git branch -D` or `git reset --hard` on work that is not yours.
+- Two tasks that change the same files are better done one after the other.
+
+## Left for the first usable version
+
+- [ ] Receive real notes through the adapter (nothing received so far)
+- [ ] Processor load with many notes on the console: already about 28% of one core in silence
+- [ ] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
+- [ ] First start of the Armbian image: screen, Wi-Fi, SSH, sound, buttons, adapter
+- [ ] Interface on the console, drawn by the GPU
+- [ ] Automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5)
+
+## Rules
+
+- **Never write to the muOS card.** Show the target disk to the user and wait for a yes before writing any image.
+- Under muOS, install nothing: put test programs in the console's `/tmp`, which is emptied at restart.
+- Only one chat at a time runs tests on the console. Check with `pidof player` first.
+- An unknown instrument may be plugged in, even a board that drives coils: without the user's agreement, send only "all notes off" or an identity request.
+- Before saying the application is done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, then the `cross` build.

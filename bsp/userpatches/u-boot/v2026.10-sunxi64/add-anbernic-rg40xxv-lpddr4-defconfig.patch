@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: rg40xxv-midi <rg40xxv-midi@localhost>
+Date: Thu, 24 Dec 2026 16:40:00 +0100
+Subject: [PATCH] add Anbernic RG40XX V LPDDR4 U-Boot defconfig
+
+Same as anbernic_rg40xxv_ddr3_defconfig, with the DRAM settings of
+anbernic_rg35xx_h700_defconfig. The type, clock, drive strengths, ODT, TPR2,
+TPR6 and TPR10 are those read on the console (dram_para15 of the vendor
+device tree). TPR11 and TPR12 are 0 there: they come from the RG35XX only.
+
+---
+diff --git a/configs/anbernic_rg40xxv_lpddr4_defconfig b/configs/anbernic_rg40xxv_lpddr4_defconfig
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/configs/anbernic_rg40xxv_lpddr4_defconfig
+@@ -0,0 +1,31 @@
++CONFIG_ARM=y
++CONFIG_ARCH_SUNXI=y
++CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-h700-anbernic-rg35xx-2024"
++CONFIG_DRAM_CLK=672
++CONFIG_SPL=y
++CONFIG_DRAM_SUNXI_DX_ODT=0x08080808
++CONFIG_DRAM_SUNXI_DX_DRI=0x0e0e0e0e
++CONFIG_DRAM_SUNXI_CA_DRI=0x0e0e
++CONFIG_DRAM_SUNXI_ODT_EN=0x7887bbbb
++CONFIG_DRAM_SUNXI_TPR2=0x1
++CONFIG_DRAM_SUNXI_TPR6=0x40808080
++CONFIG_DRAM_SUNXI_TPR10=0x402f6633
++CONFIG_DRAM_SUNXI_TPR11=0x1b1f1e1c
++CONFIG_DRAM_SUNXI_TPR12=0x06060606
++CONFIG_DRAM_SUNXI_PHY_ADDR_MAP_1=y
++CONFIG_MACH_SUN50I_H616=y
++CONFIG_SUNXI_DRAM_H616_LPDDR4=y
++CONFIG_R_I2C_ENABLE=y
++CONFIG_SPL_SUNXI_LED_STATUS=y
++CONFIG_SPL_SUNXI_LED_STATUS_GPIO=268
++CONFIG_SPL_I2C=y
++CONFIG_SPL_SYS_I2C_LEGACY=y
++CONFIG_SYS_I2C_MVTWSI=y
++CONFIG_SYS_I2C_SLAVE=0x7f
++CONFIG_SYS_I2C_SPEED=400000
++CONFIG_REGULATOR_AXP=y
++CONFIG_AXP717_POWER=y
++CONFIG_AXP_DCDC2_VOLT=940
++CONFIG_AXP_DCDC3_VOLT=1100
++CONFIG_SYS_CONSOLE_IS_IN_ENV=y
++# CONFIG_VIDEO_LOGO is not set
+-- 
+2.48.1
+

@@ -1,0 +1,9 @@
+# Working folders of the chats, see AGENTS.md
+/.worktrees/
+
+# Example written by the Armbian build
+/bsp/userpatches/config-example.conf
+
+# System images, too large for git
+*.img
+*.img.xz

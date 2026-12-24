@@ -1,0 +1,249 @@
+//! Display, drawn by the GPU: OpenGL ES through KMS/DRM on the console, a
+//! window on the laptop. This runs in the main thread and only draws.
+
+use std::error::Error;
+use std::ffi::{c_char, c_void, CStr};
+use std::rc::Rc;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use slint::platform::Key;
+use slint::{ComponentHandle, GraphicsAPI, Model, ModelRc, RenderingState, VecModel};
+
+use crate::app::{pad_key, App, Event, Screen, View, PADS};
+use crate::buttons::{self, Button};
+use crate::message::note_name;
+use crate::sound;
+
+slint::include_modules!();
+
+/// First and last keys of the piano, A0 and C8.
+const PIANO: std::ops::RangeInclusive<u8> = 21..=108;
+
+pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Error>> {
+    let window = MainWindow::new()?;
+    window.set_ports(empty_model());
+    window.set_log(empty_model());
+    window.set_white_keys(empty_model());
+    window.set_black_keys(empty_model());
+    window.set_pads(empty_model());
+    show_gpu(&window)?;
+
+    let (events, received) = mpsc::channel();
+
+    let (commands, to_play) = mpsc::channel();
+    let sound_events = events.clone();
+    thread::spawn(move || {
+        sound::run(&soundfont, &audio, gain, &to_play, |state| {
+            let _ = sound_events.send(Event::Sound(state));
+        });
+    });
+
+    let button_events = events.clone();
+    let devices = buttons::watch(move |button, down| {
+        let _ = button_events.send(Event::Button(button, down));
+    });
+    println!("Buttons: {}", if devices.is_empty() { "none".into() } else { devices.join(", ") });
+    forward_keyboard(&window, events.clone());
+
+    let app = App::new(commands, events);
+    let publish = publisher(&window);
+    thread::spawn(move || app.run(&received, publish));
+
+    window.run()?;
+    Ok(())
+}
+
+/// Hand a `View` to the display thread. When the display is late, it skips the
+/// views in between and draws the last one.
+fn publisher(window: &MainWindow) -> impl Fn(View) {
+    let window = window.as_weak();
+    let latest = Arc::new(Mutex::new(None));
+    move |view| {
+        let is_scheduled = latest.lock().unwrap().replace(view).is_some();
+        if is_scheduled {
+            return;
+        }
+        let to_draw = latest.clone();
+        let scheduled = window.upgrade_in_event_loop(move |window| {
+            let view = to_draw.lock().unwrap().take();
+            if let Some(view) = view {
+                draw(&window, &view);
+            }
+        });
+        if scheduled.is_err() {
+            latest.lock().unwrap().take();
+        }
+    }
+}
+
+fn draw(window: &MainWindow, view: &View) {
+    window.set_screen(match view.screen {
+        Screen::Devices => 0,
+        Screen::Monitor => 1,
+        Screen::Play => 2,
+    });
+    window.set_cursor(view.cursor as i32);
+    window.set_octave(view.octave.into());
+    window.set_volume(view.volume.into());
+    window.set_muted(view.muted);
+
+    let (status, warning) = match (&view.error, &view.sound) {
+        (Some(error), _) => (error.clone(), true),
+        (None, sound::State::Failed(error)) => (format!("No sound: {error}"), true),
+        (None, sound::State::Loading) => ("Loading the sounds".into(), false),
+        (None, sound::State::Ready) => (String::new(), false),
+    };
+    window.set_status(status.into());
+    window.set_warning(warning);
+
+    update(
+        &window.get_ports(),
+        view.ports.iter().map(|port| PortRow {
+            name: port.name.as_str().into(),
+            connected: view.connected.as_ref() == Some(&port.id),
+        }),
+    );
+    update(
+        &window.get_log(),
+        view.log.iter().map(|line| LogRow {
+            channel: line.channel.map_or(0, |channel| i32::from(channel) + 1),
+            kind: line.kind.into(),
+            detail: line.detail.as_str().into(),
+        }),
+    );
+    update(
+        &window.get_pads(),
+        PADS.iter().map(|(button, label, _)| Pad {
+            button: (*label).into(),
+            note: pad_key(*button, view.octave).map(note_name).unwrap_or_default().into(),
+            down: view.held.iter().any(|(held, _)| held == button),
+        }),
+    );
+
+    let mut white = Vec::new();
+    let mut black = Vec::new();
+    for key in PIANO {
+        // The lowest channel that holds the key gives its colour.
+        let channels = view.notes[usize::from(key)];
+        let channel = if channels == 0 { 0 } else { channels.trailing_zeros() as i32 + 1 };
+        if matches!(key % 12, 1 | 3 | 6 | 8 | 10) {
+            black.push(BlackKey { position: white.len() as i32, channel });
+        } else {
+            white.push(channel);
+        }
+    }
+    update(&window.get_white_keys(), white.into_iter());
+    update(&window.get_black_keys(), black.into_iter());
+}
+
+fn empty_model<T: Clone + 'static>() -> ModelRc<T> {
+    Rc::new(VecModel::<T>::default()).into()
+}
+
+/// Change only the rows that differ, so that only they are drawn again.
+fn update<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: impl Iterator<Item = T>) {
+    let model = model
+        .as_any()
+        .downcast_ref::<VecModel<T>>()
+        .expect("every model is made by empty_model");
+    let mut count = 0;
+    for (index, row) in rows.enumerate() {
+        match model.row_data(index) {
+            Some(current) if current == row => {}
+            Some(_) => model.set_row_data(index, row),
+            None => model.push(row),
+        }
+        count = index + 1;
+    }
+    while model.row_count() > count {
+        model.remove(model.row_count() - 1);
+    }
+}
+
+/// Print and show which GPU draws. Mesa can fall back to the processor without
+/// an error, for example when the `panfrost` driver is not loaded.
+fn show_gpu(window: &MainWindow) -> Result<(), Box<dyn Error>> {
+    let weak = window.as_weak();
+    window.window().set_rendering_notifier(move |state, api| {
+        let (RenderingState::RenderingSetup, GraphicsAPI::NativeOpenGL { get_proc_address }) =
+            (state, api)
+        else {
+            return;
+        };
+        let name = gl_renderer(get_proc_address).unwrap_or_else(|| "unknown".into());
+        let is_software = ["llvmpipe", "softpipe", "swrast"]
+            .iter()
+            .any(|software| name.contains(software));
+        let text = if is_software {
+            format!("GPU: none, drawn by the processor ({name})")
+        } else {
+            format!("GPU: {name}")
+        };
+        println!("{text}");
+        // Not during the rendering itself.
+        let weak = weak.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_gpu(text.into());
+            }
+        });
+    })?;
+    Ok(())
+}
+
+fn gl_renderer(get_proc_address: &dyn Fn(&CStr) -> *const c_void) -> Option<String> {
+    const GL_RENDERER: u32 = 0x1f01;
+    type GetString = unsafe extern "C" fn(u32) -> *const c_char;
+
+    let address = get_proc_address(c"glGetString");
+    if address.is_null() {
+        return None;
+    }
+    // Safety: this is the signature of glGetString, and Slint calls us with its
+    // OpenGL context active. The string belongs to the driver and is copied.
+    unsafe {
+        let get_string = std::mem::transmute::<*const c_void, GetString>(address);
+        let name = get_string(GL_RENDERER);
+        (!name.is_null()).then(|| CStr::from_ptr(name).to_string_lossy().into_owned())
+    }
+}
+
+/// On the laptop, the keyboard replaces the buttons of the console.
+fn forward_keyboard(window: &MainWindow, events: Sender<Event>) {
+    window.on_key(move |text, down| {
+        let button = text.chars().next().and_then(keyboard_button);
+        if let Some(button) = button {
+            let _ = events.send(Event::Button(button, down));
+        }
+    });
+}
+
+fn keyboard_button(key: char) -> Option<Button> {
+    let arrows = [
+        (Key::UpArrow, Button::Up),
+        (Key::DownArrow, Button::Down),
+        (Key::LeftArrow, Button::Left),
+        (Key::RightArrow, Button::Right),
+        (Key::Tab, Button::Select),
+        (Key::Escape, Button::Menu),
+        (Key::Return, Button::A),
+    ];
+    if let Some((_, button)) = arrows.into_iter().find(|(arrow, _)| char::from(*arrow) == key) {
+        return Some(button);
+    }
+    Some(match key.to_ascii_lowercase() {
+        'i' => Button::X,
+        'j' => Button::Y,
+        'k' => Button::B,
+        'l' => Button::A,
+        'q' => Button::L1,
+        'e' => Button::R1,
+        '1' => Button::L2,
+        '3' => Button::R2,
+        '+' | '=' => Button::VolumeUp,
+        '-' => Button::VolumeDown,
+        _ => return None,
+    })
+}
