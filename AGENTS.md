@@ -27,7 +27,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | --- | --- | --- |
 | System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. 19:00: interface moved from Slint to egui, with our own display library `egui-mali/`. Tried on the console under Armbian from `/tmp`, not installed there. Not tried under muOS |
-| Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
+| Documents, console tests | root files | muOS test procedure written; MIDI input confirmed by the user |
 
 ## Working with git
 
@@ -63,7 +63,7 @@ git branch -d midi-output
 
 ## Left for the first usable version
 
-- [ ] Receive real notes through the adapter (nothing received so far)
+- [x] Receive real notes through the adapter: confirmed by the user on 2026-12-24
 - [x] Processor load with many voices on the console: 71% of one core on a dense piece, no dropout. Still to do: 30 minutes
 - [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
 - [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
