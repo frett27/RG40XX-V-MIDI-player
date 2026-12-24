@@ -8,10 +8,12 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
 use slint::platform::Key;
 use slint::{ComponentHandle, GraphicsAPI, Model, ModelRc, RenderingState, VecModel};
 
-use crate::app::{pad_key, App, Event, Screen, View, PADS};
+use crate::app::{pad_key, App, Event, Screen, Setting, View, PADS};
 use crate::buttons::{self, Button};
 use crate::message::note_name;
 use crate::sound;
@@ -56,12 +58,28 @@ pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Er
     );
     forward_keyboard(&window, events.clone());
 
-    let app = App::new(commands, events);
-    let publish = publisher(&window);
-    thread::spawn(move || app.run(&received, publish));
+    // A shutdown or an update stops us with a signal: the device must not keep
+    // a note.
+    let mut signals = Signals::new([SIGHUP, SIGINT, SIGTERM])?;
+    let quit = events.clone();
+    thread::spawn(move || {
+        for _ in signals.forever() {
+            let _ = quit.send(Event::Quit);
+        }
+    });
 
-    window.run()?;
-    Ok(())
+    let app = App::new(commands, events.clone());
+    let publish = publisher(&window);
+    let app = thread::spawn(move || {
+        app.run(&received, publish);
+        let _ = slint::quit_event_loop();
+    });
+
+    let result = window.run();
+    // The window was closed, or the display failed: `app` still has to finish.
+    let _ = events.send(Event::Quit);
+    let _ = app.join();
+    Ok(result?)
 }
 
 /// Hand a `View` to the display thread. When the display is late, it skips the
@@ -92,9 +110,16 @@ fn draw(window: &MainWindow, view: &View) {
         Screen::Devices => 0,
         Screen::Monitor => 1,
         Screen::Play => 2,
+        Screen::Settings => 3,
     });
     window.set_cursor(view.cursor as i32);
     window.set_octave(view.octave.into());
+    window.set_channel(i32::from(view.channel) + 1);
+    window.set_velocity(view.velocity.into());
+    window.set_setting(match view.setting {
+        Setting::Channel => 0,
+        Setting::Velocity => 1,
+    });
     window.set_volume(view.volume.into());
     window.set_muted(view.muted);
 
@@ -109,9 +134,15 @@ fn draw(window: &MainWindow, view: &View) {
 
     update(
         &window.get_ports(),
-        view.ports.iter().map(|port| PortRow {
-            name: port.name.as_str().into(),
-            connected: view.connected.as_ref() == Some(&port.id),
+        view.devices.iter().map(|device| PortRow {
+            name: device.name.as_str().into(),
+            direction: match (device.has_input, device.has_output) {
+                (true, true) => "in + out",
+                (true, false) => "in",
+                _ => "out",
+            }
+            .into(),
+            connected: view.connected.as_ref() == Some(&device.id),
         }),
     );
     update(

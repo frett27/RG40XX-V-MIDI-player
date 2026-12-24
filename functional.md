@@ -66,6 +66,8 @@ RG40XX V (USB-C) -- OTG adapter -- (USB-A) MTU-10 -- MIDI OUT --> MIDI IN  of th
 
 - Checked on the console (muOS 2606.0, Linux 4.9.170) on 2026-12-24, through the USB-C port: the port switches to host mode and powers the adapter, `snd-usb-audio` is built into the kernel, and `player list` shows the input and the output (`hw:3,0,0`). Load of the interface with its synth: about 36% of one core in silence and 66% with chords of 6 notes, 93 MB of memory with the 32 MB SoundFont of muOS. Load with 32 voices is still to be measured.
 
+- MIDI output checked on the console on 2026-12-24, with the byte counter of the kernel: connection, notes, chord, Menu with a note held, and exit with a note held each send exactly the expected bytes. What reaches the instrument is not checked yet: it did not answer an identity request.
+
 - The ALSA card number (`hw:2` on the laptop, `hw:3` on the console) changes with the machine and the plugging order. To find the adapter again (CON-4), use its USB ID or its card name `DOREMiDiFFCC`.
 - The MTU-10 is sold as class compliant and powered by USB.
 - It must be a USB MIDI **interface**. The DOREMiDi "USB MIDI Host" boxes (UMH-10, UMH-21, DUH-10) are meant for USB instruments. They replace the computer, so they are not a substitute for the MTU-10.
@@ -155,11 +157,11 @@ The console cannot send anything once the cable is unplugged or the battery is e
 
 Proposed screens, on 640 × 480 **(to confirm)**:
 
-1. **Devices**: list of ports, connection state. *Written, MIDI inputs only.*
+1. **Devices**: list of ports, connection state. *Written.*
 2. **Monitor**: live messages, active notes. *Written.*
-3. **Play**: notes from the buttons. *Written, for the synth only: nothing is sent to the device yet.*
+3. **Play**: notes from the buttons. *Written, for the synth and the device.*
 4. **Files**: `.mid` list and transport.
-5. **Settings**: channel, octave, velocity, SoundFont, volume.
+5. **Settings**: channel, velocity, SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
 
 | Control | Action |
 | --- | --- |

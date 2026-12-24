@@ -3,8 +3,9 @@
 //! Not the ALSA sequencer: it is not enabled in the kernel configuration
 //! chosen for the console (see `functional.md`).
 
-use std::io::Read;
+use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
@@ -21,6 +22,43 @@ pub struct Port {
     pub id: String,
     pub name: String,
     pub is_input: bool,
+}
+
+/// What the user connects to: an input, an output, or both under one name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub has_input: bool,
+    pub has_output: bool,
+}
+
+/// Every MIDI device of the machine.
+pub fn devices() -> Result<Vec<Device>, alsa::Error> {
+    Ok(group(ports()?))
+}
+
+/// The input and the output of a device have the same ALSA name.
+fn group(ports: Vec<Port>) -> Vec<Device> {
+    let mut devices: Vec<Device> = Vec::new();
+    for port in ports {
+        let index = devices.iter().position(|device| device.id == port.id);
+        let index = index.unwrap_or_else(|| {
+            devices.push(Device {
+                id: port.id,
+                name: port.name,
+                has_input: false,
+                has_output: false,
+            });
+            devices.len() - 1
+        });
+        if port.is_input {
+            devices[index].has_input = true;
+        } else {
+            devices[index].has_output = true;
+        }
+    }
+    devices
 }
 
 /// Every MIDI port of the machine.
@@ -101,5 +139,198 @@ impl Drop for Input {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+/// An open MIDI output. It releases every note of the device when it is opened,
+/// because a crash or an unplugged cable may have left some, and when dropped.
+pub struct Output {
+    /// None only while it is being dropped.
+    bytes: Option<Sender<Vec<u8>>>,
+    thread: Option<JoinHandle<()>>,
+    /// Channel and key of the notes sent and not released.
+    active: Vec<(u8, u8)>,
+}
+
+impl Output {
+    /// `on_lost` is called if the port goes away by itself.
+    pub fn open(port: &str, on_lost: impl FnOnce() + Send + 'static) -> Result<Self, alsa::Error> {
+        let output = Rawmidi::new(port, Direction::Playback, false)?;
+        Ok(Self::start(RawOutput(output), on_lost))
+    }
+
+    /// Write in a thread: a DIN link takes 1 ms per message, and the caller
+    /// must not wait.
+    pub fn start(
+        mut writer: impl Write + Send + 'static,
+        on_lost: impl FnOnce() + Send + 'static,
+    ) -> Self {
+        let (bytes, to_send) = mpsc::channel::<Vec<u8>>();
+        let thread = thread::spawn(move || {
+            for bytes in to_send {
+                if let Err(error) = writer.write_all(&bytes) {
+                    eprintln!("MIDI output stopped: {error}");
+                    return on_lost();
+                }
+            }
+            if let Err(error) = writer.flush() {
+                eprintln!("MIDI output not finished: {error}");
+            }
+        });
+        let mut output = Self {
+            bytes: Some(bytes),
+            thread: Some(thread),
+            active: Vec::new(),
+        };
+        output.all_notes_off();
+        output
+    }
+
+    pub fn note_on(&mut self, channel: u8, key: u8, velocity: u8) {
+        if !self.active.contains(&(channel, key)) {
+            self.active.push((channel, key));
+        }
+        self.send(vec![0x90 | channel, key, velocity]);
+    }
+
+    pub fn note_off(&mut self, channel: u8, key: u8) {
+        self.active.retain(|note| *note != (channel, key));
+        self.send(vec![0x80 | channel, key, 0]);
+    }
+
+    /// Some instruments ignore "all notes off", others only know "all sound
+    /// off", so send the Note Off of each active note, then both.
+    pub fn all_notes_off(&mut self) {
+        let mut bytes = Vec::new();
+        for (channel, key) in self.active.drain(..) {
+            bytes.extend([0x80 | channel, key, 0]);
+        }
+        for channel in 0..16 {
+            bytes.extend([0xb0 | channel, 123, 0, 0xb0 | channel, 120, 0]);
+        }
+        self.send(bytes);
+    }
+
+    fn send(&self, bytes: Vec<u8>) {
+        if let Some(sender) = &self.bytes {
+            // Fails only when the port went away: `on_lost` tells it.
+            let _ = sender.send(bytes);
+        }
+    }
+}
+
+impl Drop for Output {
+    fn drop(&mut self) {
+        self.all_notes_off();
+        // The thread sends what is left, then ends.
+        self.bytes = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+struct RawOutput(Rawmidi);
+
+impl Write for RawOutput {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.io().write(bytes)
+    }
+
+    /// Wait until the last byte has left.
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.drain().map_err(io::Error::other)
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    /// Stands for the device: keeps what it receives.
+    #[derive(Clone, Default)]
+    pub struct Received(Arc<Mutex<Vec<u8>>>);
+
+    impl Received {
+        pub fn output(&self) -> Output {
+            Output::start(self.clone(), || {})
+        }
+
+        /// What came between the sequences of the opening and of the closing.
+        /// To be called once the output is dropped.
+        pub fn between_sequences(&self) -> Vec<u8> {
+            let bytes = self.0.lock().unwrap();
+            let bytes = bytes.strip_prefix(&all_off()[..]).unwrap();
+            bytes.strip_suffix(&all_off()[..]).unwrap().to_vec()
+        }
+    }
+
+    impl Write for Received {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    pub fn all_off() -> Vec<u8> {
+        (0xb0..=0xbf)
+            .flat_map(|status| [status, 123, 0, status, 120, 0])
+            .collect()
+    }
+
+    #[test]
+    fn a_held_note_is_released_when_the_output_closes() {
+        let device = Received::default();
+        let mut output = device.output();
+        output.note_on(2, 60, 100);
+        output.note_on(2, 64, 100);
+        output.note_off(2, 60);
+        drop(output);
+        assert_eq!(
+            device.between_sequences(),
+            [0x92, 60, 100, 0x92, 64, 100, 0x82, 60, 0, 0x82, 64, 0]
+        );
+    }
+
+    #[test]
+    fn a_lost_port_is_reported() {
+        struct Unplugged;
+        impl Write for Unplugged {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("no such device"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let (lost, is_lost) = mpsc::channel();
+        let output = Output::start(Unplugged, move || lost.send(()).unwrap());
+        drop(output);
+        assert!(is_lost.try_recv().is_ok());
+    }
+
+    #[test]
+    fn the_two_ports_of_an_adapter_are_one_device() {
+        let port = |id: &str, is_input| Port {
+            id: id.into(),
+            name: "adapter".into(),
+            is_input,
+        };
+        let devices = group(vec![
+            port("hw:1,0,0", true),
+            port("hw:1,0,0", false),
+            port("hw:2,0,0", false),
+        ]);
+        let directions: Vec<_> = devices
+            .iter()
+            .map(|device| (device.has_input, device.has_output))
+            .collect();
+        assert_eq!(directions, [(true, true), (false, true)]);
     }
 }

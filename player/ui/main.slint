@@ -6,6 +6,7 @@ import "fonts/DejaVuSans-Bold.ttf";
 
 export struct PortRow {
     name: string,
+    direction: string,
     connected: bool,
 }
 
@@ -43,7 +44,7 @@ global Theme {
 component Tab inherits Rectangle {
     in property <string> title;
     in property <bool> active;
-    width: 104px;
+    width: 98px;
     Text {
         text: root.title;
         color: root.active ? Theme.text : Theme.dim;
@@ -85,6 +86,7 @@ component Header inherits Rectangle {
         Tab { title: "Devices"; active: root.screen == 0; }
         Tab { title: "Monitor"; active: root.screen == 1; }
         Tab { title: "Play"; active: root.screen == 2; }
+        Tab { title: "Settings"; active: root.screen == 3; }
         VerticalLayout { alignment: center; Keycap { text: "R1"; } }
         Rectangle { }
         if root.muted: Text {
@@ -170,7 +172,7 @@ component Devices inherits Rectangle {
         alignment: center;
         spacing: 10px;
         Text {
-            text: "No MIDI input";
+            text: "No MIDI device";
             color: Theme.text;
             font-size: 24px;
             horizontal-alignment: center;
@@ -204,6 +206,12 @@ component Devices inherits Rectangle {
                     font-size: 17px;
                     vertical-alignment: center;
                     overflow: elide;
+                }
+                Text {
+                    text: port.direction;
+                    color: Theme.dim;
+                    font-size: 15px;
+                    vertical-alignment: center;
                 }
                 Text {
                     text: port.connected ? "Connected" : "";
@@ -305,6 +313,7 @@ component PadView inherits Rectangle {
 component Play inherits Rectangle {
     in property <[Pad]> pads; // left, down, up, right, Y, B, X, A
     in property <int> octave;
+    in property <int> channel;
     in property <[int]> white-keys;
     in property <[BlackKey]> black-keys;
 
@@ -319,7 +328,7 @@ component Play inherits Rectangle {
         x: 270px;
         y: 106px;
         width: 100px;
-        height: 72px;
+        height: 96px;
         Text {
             text: "Octave";
             color: Theme.dim;
@@ -331,6 +340,12 @@ component Play inherits Rectangle {
             color: Theme.text;
             font-size: 34px;
             font-weight: 700;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Channel " + root.channel;
+            color: Theme.dim;
+            font-size: 14px;
             horizontal-alignment: center;
         }
     }
@@ -345,6 +360,48 @@ component Play inherits Rectangle {
     }
 }
 
+component SettingRow inherits Rectangle {
+    in property <string> name;
+    in property <string> value;
+    in property <bool> active;
+    height: 52px;
+    border-radius: 8px;
+    border-width: root.active ? 2px : 0px;
+    border-color: Theme.accent;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.name;
+            color: Theme.text;
+            font-size: 17px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.value;
+            color: root.active ? Theme.accent : Theme.text;
+            font-size: 20px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Settings inherits Rectangle {
+    in property <int> selected;
+    in property <int> channel;
+    in property <int> velocity;
+    VerticalLayout {
+        alignment: start;
+        padding: 16px;
+        spacing: 8px;
+        SettingRow { name: "Channel of the note buttons"; value: root.channel; active: root.selected == 0; }
+        SettingRow { name: "Velocity of the note buttons"; value: root.velocity; active: root.selected == 1; }
+    }
+}
+
 export component MainWindow inherits Window {
     in property <int> screen;
     in property <[PortRow]> ports;
@@ -354,6 +411,9 @@ export component MainWindow inherits Window {
     in property <[BlackKey]> black-keys;
     in property <[Pad]> pads;
     in property <int> octave;
+    in property <int> channel;
+    in property <int> velocity;
+    in property <int> setting;
     in property <int> volume;
     in property <bool> muted;
     in property <string> status;
@@ -409,8 +469,16 @@ export component MainWindow inherits Window {
         height: root.height - 76px;
         pads: root.pads;
         octave: root.octave;
+        channel: root.channel;
         white-keys: root.white-keys;
         black-keys: root.black-keys;
+    }
+    if root.screen == 3: Settings {
+        y: 46px;
+        height: root.height - 76px;
+        selected: root.setting;
+        channel: root.channel;
+        velocity: root.velocity;
     }
 
     Footer {
@@ -418,6 +486,7 @@ export component MainWindow inherits Window {
         height: 30px;
         hint: root.screen == 0 ? "A  connect / disconnect    Select  mute    Menu  all notes off"
             : root.screen == 1 ? "Select  mute    Menu  all notes off"
+            : root.screen == 3 ? "D-pad  choose / change    Select  mute    Menu  all notes off"
             : "L2 / R2  octave    Select  mute    Menu  all notes off";
         status: root.status;
         warning: root.warning;
