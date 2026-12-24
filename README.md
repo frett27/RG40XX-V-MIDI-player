@@ -1,8 +1,39 @@
 # RG40XX V MIDI player
 
-Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with the sound played on its internal speaker.
+**Turn a pocket game console into a MIDI box: plug in a piano, choose a piece, and watch the keys play.**
 
-**Status:** `player` plays incoming MIDI notes, sends notes from the console buttons, plays MIDI files to the instrument, and has a GPU-drawn interface. It runs on the laptop, and on the console under muOS for tests. The final system is the one of `bsp/`, whose first image is being built.
+![Three views of the application on the RG40XX V: notes from the buttons, a song playing, the library](images/console.png)
+
+The Anbernic RG40XX V is a small handheld console. With this project it starts directly into a MIDI player, which controls an instrument over USB and plays the sound on its own speaker. No computer, no game menu.
+
+## What it does
+
+- **Plays MIDI files on a real instrument.** Browse by folder, play, pause, and change the tempo from 50 to 150%. Used with a Yamaha Disklavier, a piano that moves its own keys.
+- **Becomes a small keyboard.** Eight buttons play notes, with the octave, channel and velocity of your choice.
+- **Has its own sound.** A General MIDI synthesizer plays on the speaker or the headphones, even without an instrument.
+- **Shows the notes** on an 88-key keyboard, while they play.
+- **Listens too.** Notes received from an instrument are played, and listed on the Monitor screen.
+- **Leaves no note stuck.** One button stops everything. Pausing, stopping or leaving also releases the keys and the pedals.
+- **Brings a library.** A script picks 2,897 piano pieces by 86 composers from an open dataset, see [MIDI files](#midi-files).
+
+![The keyboard follows a Chopin study](images/playing.gif)
+
+| Choose the instrument | Choose a composer |
+| --- | --- |
+| ![Devices screen, with a USB MIDI adapter connected](images/devices.png) | ![Files screen, with the list of composers](images/library.png) |
+| **Play a piece** | **Play with the buttons** |
+| ![Files screen, with a song playing](images/files.png) | ![Play screen, with three notes held](images/play.png) |
+
+The screens are captures of the application; the console around them is a drawing.
+
+## What you need
+
+- An Anbernic RG40XX V, and a microSD card for the system. The card of the original system is not changed.
+- A USB-C OTG adapter and a USB MIDI interface, to connect an instrument. Tested with a DOREMiDi adapter.
+
+To install it, follow [bsp/install.md](bsp/install.md).
+
+**Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons and songs sent to the instrument work. Two points are open: short sound dropouts on the dedicated system, and notes received from a real instrument, not tried yet. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
 
 ## Documentation
 
@@ -21,6 +52,7 @@ Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with
 | `bsp/` | Board support package: bootloader, kernel, system image |
 | `player/` | Rust application |
 | `datasheet/` | Datasheets and standards |
+| `images/` | Pictures of this documentation |
 | `midi/` | Piano library, generated and not in git: see [MIDI files](#midi-files) |
 
 ## Build the application
