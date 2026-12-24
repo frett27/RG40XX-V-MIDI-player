@@ -7,7 +7,8 @@ Several chats work on this project at the same time. Read this file before chang
 | Subject | Single source |
 | --- | --- |
 | What the product does, decisions, milestones | `functional.md` |
-| Console facts, system image, build and install | `bsp/README.md` |
+| Console facts, choices for the system image | `bsp/README.md` |
+| Building the image and writing the card | `bsp/install.md` |
 | Building and using the application, datasheets | `README.md` |
 | Who does what, current state | this file |
 
@@ -24,8 +25,8 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | LPDDR4 configuration written, first image being built in `~/.cache/rg40xxv-bsp/armbian-build` |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: played there to the speaker only |
+| System image | `bsp/` | 18:00: base image being written to the spare card, for its first start. Image with `player` built too (`-player` in its name), not started yet |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS. MIDI files: whole songs played to the Disklavier. New build with real-time threads: played to the speaker only |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
 ## Working with git
@@ -64,7 +65,7 @@ git branch -d midi-output
 - [x] Processor load with many voices on the console: 71% of one core on a dense piece, no dropout. Still to do: 30 minutes
 - [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
 - [x] Notes sent to a real instrument: the Yamaha Disklavier, confirmed by the user
-- [ ] A MIDI file played on the Disklavier, with its pedals
+- [ ] The user's opinion of a MIDI file played on the Disklavier: notes, pedals, timing
 - [ ] First start of the Armbian image: screen, Wi-Fi, SSH, sound, buttons, adapter
 - [ ] Interface on the console under Armbian, drawn by the GPU (done under muOS)
 - [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Written, to be tried on the console

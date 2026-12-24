@@ -1,6 +1,8 @@
 # BSP
 
-System image that starts the console directly into `player`. **Not started on the console yet**: the first image is being built. The reasons for the choice are in [functional.md](../functional.md#bsp).
+System image that starts the console directly into `player`. **Not started on the console yet**: the first image was built on 2026-12-24. The reasons for the choice are in [functional.md](../functional.md#bsp).
+
+**To build the image and write it to a card, follow [install.md](install.md).**
 
 ## Base
 
@@ -58,7 +60,7 @@ The image is written to `output/images/` in the Armbian folder.
 1. **Identify the console** from muOS over SSH: RAM type and panel version. *Done, see [Our console](#our-console).*
 2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons.
 3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`.
-4. **Add our layer**: see [Image with `player`](#image-with-player). *Written, image not built yet.*
+4. **Add our layer**: see [Image with `player`](#image-with-player). *Image built on 2026-12-24 and its content checked, not started yet.*
 5. **Measure the start-up time** against the target.
 
 ## Image with `player`
@@ -80,7 +82,7 @@ It needs the ARM64 build of `player` and the music in `midi/`. Then, with the SS
 bsp/build-player-image.sh ~/.ssh/id_rsa.pub
 ```
 
-The image is written next to the base one, with `-player` at the end of its name. It does not contain the Wi-Fi password.
+The image is written next to the base one, with `-player` at the end of its name. It does not contain the Wi-Fi password: go on with [install.md, step 3](install.md#3-add-the-wi-fi-network), with this image.
 
 To update `player` later, without writing the card again (SYS-5):
 
