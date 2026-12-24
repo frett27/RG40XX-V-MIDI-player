@@ -12,7 +12,7 @@ The Anbernic RG40XX V is a small handheld console. With this project it starts d
 - **Becomes a small keyboard.** Eight buttons play notes, with the octave, channel and velocity of your choice.
 - **Has its own sound.** A General MIDI synthesizer plays on the speaker or the headphones, even without an instrument.
 - **Shows the notes** on an 88-key keyboard, while they play.
-- **Listens too.** Notes received from an instrument are played, and listed on the Monitor screen.
+- **Listens too.** Notes received from an instrument are listed on the Monitor screen, and played on the speaker if you turn it on with Select.
 - **Leaves no note stuck.** One button stops everything. Pausing, stopping or leaving also releases the keys and the pedals.
 - **Brings a library.** A script picks 2,897 piano pieces by 86 composers from an open dataset, see [MIDI files](#midi-files).
 
@@ -34,6 +34,29 @@ The screens are captures of the application; the console around them is a drawin
 To install it, follow [bsp/install.md](bsp/install.md).
 
 **Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons, songs sent to the instrument and notes received from it work. The main open point is short sound dropouts on the dedicated system, when the speaker is on. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
+
+## Use the console
+
+This is for a console with our system. To install it, see [bsp/install.md](bsp/install.md).
+
+**Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
+
+![Picture shown while the console starts](bsp/splash.png)
+
+**Connect an instrument.** Plug in the adapter, before or after the start. The speaker then turns off, because the instrument makes its own sound, and the screen shows `MUTED`. Press Select to hear both. The speaker comes back when the adapter is unplugged.
+
+**Turn off.** Press the power button briefly. Holding it cuts the power, without a clean shutdown.
+
+The buttons of each screen are listed in [functional.md](functional.md#user-interface).
+
+### If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| A note does not stop | Press Menu |
+| No sound, and `MUTED` on the screen | Normal with an instrument connected: press Select |
+| Text in place of the picture | The application did not start, and the text says why. It tries again every 2 seconds |
+| Anything else | Turn the console off, then on again, and read [the logs](bsp/README.md#start-up-picture-and-logs) of the start before |
 
 ## Compatible MIDI adapters
 
