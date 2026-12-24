@@ -31,7 +31,9 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 ## Working with git
 
-The repository is local, without a remote. The project folder always stays on `main`: **do not edit files, switch branch, stash or reset there**. Other chats and the image build read it while they run.
+The repository is **public**: <https://github.com/frett27/RG40XX-V-MIDI-player>. Never commit a password, a key, the address of a machine or the name of a Wi-Fi network: what was pushed once stays visible. Its history was rewritten on 2026-12-24 before the first push, so older commit numbers no longer exist.
+
+The project folder always stays on `main`: **do not edit files, switch branch, stash or reset there**. Other chats and the image build read it while they run.
 
 Start a task, from the project folder. Use a short name for the task, here `midi-output`:
 
