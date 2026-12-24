@@ -10,6 +10,7 @@ Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with
 | --- | --- |
 | [functional.md](functional.md) | What the product does, technical choices, milestones, open questions |
 | [bsp/README.md](bsp/README.md) | System for the console: base, rules, steps |
+| [bsp/install.md](bsp/install.md) | Build the system image and write it to a card: what is needed, steps, problems |
 | [AGENTS.md](AGENTS.md) | Current state, remaining work, and rules shared by all the chats |
 | [datasheet/](datasheet/) | Component datasheets, listed below |
 

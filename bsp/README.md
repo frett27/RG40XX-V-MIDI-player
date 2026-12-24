@@ -2,6 +2,8 @@
 
 System image that starts the console directly into `player`. **Not started on the console yet**: the first image was built on 2026-12-24. The reasons for the choice are in [functional.md](../functional.md#bsp).
 
+**To build the image and write it to a card, follow [install.md](install.md).**
+
 ## Base
 
 | Item | Value |

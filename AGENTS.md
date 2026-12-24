@@ -7,7 +7,8 @@ Several chats work on this project at the same time. Read this file before chang
 | Subject | Single source |
 | --- | --- |
 | What the product does, decisions, milestones | `functional.md` |
-| Console facts, system image, build and install | `bsp/README.md` |
+| Console facts, choices for the system image | `bsp/README.md` |
+| Building the image and writing the card | `bsp/install.md` |
 | Building and using the application, datasheets | `README.md` |
 | Who does what, current state | this file |
 
