@@ -1,6 +1,6 @@
 # BSP
 
-System image that starts the console directly into `player`. **Not started on the console yet**: the first image is being built. The reasons for the choice are in [functional.md](../functional.md#bsp).
+System image that starts the console directly into `player`. **Not started on the console yet**: the first image was built on 2026-12-24. The reasons for the choice are in [functional.md](../functional.md#bsp).
 
 ## Base
 
