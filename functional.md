@@ -141,6 +141,9 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | SYS-3 | Shut down cleanly with the power button. | 1 |
 | SYS-4 | Keep the settings after power-off. | 2 |
 | SYS-5 | Allow an update of the application over SSH, without writing the card again. | 1 |
+| SYS-6 | Show a picture while the console starts, not the messages of Linux. | 1 |
+| SYS-7 | If the application does not start, show the reason on the screen. | 1 |
+| SYS-8 | Keep the logs of the previous starts, also after a power cut. | 1 |
 
 ### Safety of the controlled device
 
