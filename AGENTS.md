@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
 | System image | `bsp/` | LPDDR4 configuration written, first image being built in `~/.cache/rg40xxv-bsp/armbian-build` |
-| Application | `player/` | Synth, MIDI input and interface work on the console under muOS |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under muOS |
 | Documents, console tests | root files | muOS test procedure written; nothing received yet through the adapter |
 
 ## Working with git
@@ -62,7 +62,8 @@ git branch -d midi-output
 
 - [ ] Receive real notes through the adapter (nothing received so far)
 - [ ] Processor load with 32 voices on the console: 66% of one core with 6-note chords
-- [ ] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
+- [x] MIDI output: notes from the buttons (CTL-1), all notes off to the device (CTL-2), safety sequences (SAF-1 to SAF-3)
+- [ ] Hear or see the notes sent on a real instrument
 - [ ] First start of the Armbian image: screen, Wi-Fi, SSH, sound, buttons, adapter
 - [ ] Interface on the console under Armbian, drawn by the GPU (done under muOS)
 - [ ] Automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5)

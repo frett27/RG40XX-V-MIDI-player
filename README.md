@@ -2,7 +2,7 @@
 
 Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with the sound played on its internal speaker.
 
-**Status:** `player` plays incoming MIDI notes and has a GPU-drawn interface, both tested on the laptop. Both also run on the console under muOS, for tests. The final system is the one of `bsp/`, whose first image is being built. There is no MIDI output yet.
+**Status:** `player` plays incoming MIDI notes, sends notes from the console buttons, and has a GPU-drawn interface. It runs on the laptop, and on the console under muOS for tests. The final system is the one of `bsp/`, whose first image is being built.
 
 ## Documentation
 
@@ -89,6 +89,7 @@ ssh $CONSOLE killall player-muos                                         # stop,
 - Always start the interface with `muos-gui.sh`: it pauses the muOS menu and its sound, and keeps the console awake. The console does not go to sleep until the interface is stopped.
 - For `list`, `demo` and `listen`, run `/tmp/player-muos` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
 - `/tmp/gui.log` shows the audio dropouts.
+- `cat /proc/asound/card3/midi0` counts the MIDI bytes sent (`Tx`) and received (`Rx`). A note is 6 bytes, the safety sequence 96.
 - Picture of the screen: `/opt/muos/frontend/mufbset -g /tmp/shot.png`, on the console.
 
 What muOS does differently is explained in [bsp/README.md](bsp/README.md#muos-the-test-bench).

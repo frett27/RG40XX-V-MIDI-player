@@ -9,13 +9,13 @@ use std::time::{Duration, Instant};
 
 use crate::buttons::Button;
 use crate::message::{note_name, Message, Parser};
-use crate::midi::{self, Input, Port};
+use crate::midi::{self, Device, Input, Output};
 use crate::sound::{self, Command};
 
 /// Lines of the monitor.
 const LOG_ROWS: usize = 10;
 const VOLUME_MAX: u8 = 10;
-const VELOCITY: u8 = 100;
+const VELOCITY_STEP: u8 = 10;
 /// Time between two looks at the MIDI ports, to see them come and go.
 const SCAN_PERIOD: Duration = Duration::from_secs(1);
 
@@ -37,6 +37,7 @@ pub enum Event {
     /// The port opened with this number went away.
     MidiLost(u32),
     Sound(sound::State),
+    Quit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,9 +45,21 @@ pub enum Screen {
     Devices,
     Monitor,
     Play,
+    Settings,
 }
 
-const SCREENS: [Screen; 3] = [Screen::Devices, Screen::Monitor, Screen::Play];
+const SCREENS: [Screen; 4] = [
+    Screen::Devices,
+    Screen::Monitor,
+    Screen::Play,
+    Screen::Settings,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    Channel,
+    Velocity,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogLine {
@@ -60,13 +73,18 @@ pub struct LogLine {
 #[derive(Clone, PartialEq)]
 pub struct View {
     pub screen: Screen,
-    pub ports: Vec<Port>,
+    pub devices: Vec<Device>,
     pub cursor: usize,
     pub connected: Option<String>,
     pub log: VecDeque<LogLine>,
     /// For each key, one bit per channel that holds it.
     pub notes: [u16; 128],
     pub octave: u8,
+    /// Channel of the note buttons, 0 to 15.
+    pub channel: u8,
+    pub velocity: u8,
+    /// The line selected in the settings.
+    pub setting: Setting,
     /// Buttons that hold a note, and that note.
     pub held: Vec<(Button, u8)>,
     pub volume: u8,
@@ -80,7 +98,8 @@ pub struct App {
     sound: Sender<Command>,
     events: Sender<Event>,
     input: Option<Input>,
-    input_number: u32,
+    output: Option<Output>,
+    connection_number: u32,
     parser: Parser,
     /// Off once the user has disconnected the device by hand.
     auto_connect: bool,
@@ -92,12 +111,15 @@ impl App {
         Self {
             view: View {
                 screen: Screen::Devices,
-                ports: Vec::new(),
+                devices: Vec::new(),
                 cursor: 0,
                 connected: None,
                 log: VecDeque::new(),
                 notes: [0; 128],
                 octave: 4,
+                channel: 0,
+                velocity: 100,
+                setting: Setting::Channel,
                 held: Vec::new(),
                 volume: 8,
                 muted: false,
@@ -107,14 +129,15 @@ impl App {
             sound,
             events,
             input: None,
-            input_number: 0,
+            output: None,
+            connection_number: 0,
             parser: Parser::default(),
             auto_connect: true,
         }
     }
 
-    /// Handle the events until their channel closes. `publish` is called each
-    /// time there is something new to draw.
+    /// Handle the events until `Quit`, then release the notes of the device.
+    /// `publish` is called each time there is something new to draw.
     pub fn run(mut self, events: &Receiver<Event>, publish: impl Fn(View)) {
         let mut next_scan = Instant::now();
         let mut published = None;
@@ -129,9 +152,11 @@ impl App {
             }
             match events.recv_timeout(next_scan.saturating_duration_since(Instant::now())) {
                 Ok(event) => {
-                    self.handle(event);
                     // A burst of messages needs a single drawing.
-                    for event in events.try_iter() {
+                    for event in std::iter::once(event).chain(events.try_iter()) {
+                        if matches!(event, Event::Quit) {
+                            return self.disconnect();
+                        }
                         self.handle(event);
                     }
                 }
@@ -153,8 +178,8 @@ impl App {
                     }
                 }
             }
-            Event::MidiLost(number) if number == self.input_number => self.disconnect(),
-            Event::MidiLost(_) => {}
+            Event::MidiLost(number) if number == self.connection_number => self.disconnect(),
+            Event::MidiLost(_) | Event::Quit => {}
             Event::Sound(state) => {
                 self.view.sound = state;
                 self.send_gain();
@@ -183,24 +208,25 @@ impl App {
                 Screen::Devices => self.press_in_devices(button),
                 Screen::Monitor => {}
                 Screen::Play => self.press_in_play(button),
+                Screen::Settings => self.press_in_settings(button),
             },
         }
     }
 
     fn press_in_devices(&mut self, button: Button) {
-        let last = self.view.ports.len().saturating_sub(1);
+        let last = self.view.devices.len().saturating_sub(1);
         match button {
             Button::Up => self.view.cursor = self.view.cursor.saturating_sub(1),
             Button::Down => self.view.cursor = (self.view.cursor + 1).min(last),
             Button::A => {
-                let Some(port) = self.view.ports.get(self.view.cursor).cloned() else {
+                let Some(device) = self.view.devices.get(self.view.cursor).cloned() else {
                     return;
                 };
-                let was_connected = self.view.connected.as_ref() == Some(&port.id);
+                let was_connected = self.view.connected.as_ref() == Some(&device.id);
                 self.disconnect();
                 self.auto_connect = !was_connected;
                 if !was_connected {
-                    self.connect(&port);
+                    self.connect(&device);
                 }
             }
             _ => {}
@@ -218,11 +244,30 @@ impl App {
                 self.release(button);
                 self.view.held.push((button, key));
                 self.play(Message::NoteOn {
-                    channel: 0,
+                    channel: self.view.channel,
                     key,
-                    velocity: VELOCITY,
+                    velocity: self.view.velocity,
                 });
             }
+        }
+    }
+
+    /// No note can be held here: leaving the play screen releases them.
+    fn press_in_settings(&mut self, button: Button) {
+        let view = &mut self.view;
+        match (button, view.setting) {
+            (Button::Up, _) => view.setting = Setting::Channel,
+            (Button::Down, _) => view.setting = Setting::Velocity,
+            (Button::Left, Setting::Channel) => view.channel = view.channel.saturating_sub(1),
+            (Button::Right, Setting::Channel) => view.channel = (view.channel + 1).min(15),
+            // A velocity of 0 would be a Note Off.
+            (Button::Left, Setting::Velocity) => {
+                view.velocity = view.velocity.saturating_sub(VELOCITY_STEP).max(1);
+            }
+            (Button::Right, Setting::Velocity) => {
+                view.velocity = (view.velocity + VELOCITY_STEP).min(127);
+            }
+            _ => {}
         }
     }
 
@@ -230,7 +275,10 @@ impl App {
     fn release(&mut self, button: Button) {
         if let Some(index) = self.view.held.iter().position(|(held, _)| *held == button) {
             let (_, key) = self.view.held.remove(index);
-            self.play(Message::NoteOff { channel: 0, key });
+            self.play(Message::NoteOff {
+                channel: self.view.channel,
+                key,
+            });
         }
     }
 
@@ -244,8 +292,19 @@ impl App {
         self.view.screen = SCREENS[(index.unwrap_or(0) + step) % SCREENS.len()];
     }
 
-    /// Play a note of the console itself.
+    /// Play a note of the console itself, on the device and on the synth.
     fn play(&mut self, message: Message) {
+        if let Some(output) = &mut self.output {
+            match message {
+                Message::NoteOn {
+                    channel,
+                    key,
+                    velocity,
+                } => output.note_on(channel, key, velocity),
+                Message::NoteOff { channel, key } => output.note_off(channel, key),
+                _ => {}
+            }
+        }
         let bytes = match message {
             Message::NoteOn {
                 channel,
@@ -259,7 +318,11 @@ impl App {
         self.track(message);
     }
 
+    /// Release every note, of the device and of the synth.
     fn silence(&mut self) {
+        if let Some(output) = &mut self.output {
+            output.all_notes_off();
+        }
         self.send(Command::Silence);
         self.view.held.clear();
         self.view.notes = [0; 128];
@@ -281,55 +344,68 @@ impl App {
     fn scan(&mut self) {
         // A card that appears or goes away during the scan can fail it: keep
         // the last list, the next scan is close.
-        let Ok(mut ports) = midi::ports() else {
+        let Ok(devices) = midi::devices() else {
             return;
         };
-        ports.retain(|port| port.is_input);
-        self.view.cursor = self.view.cursor.min(ports.len().saturating_sub(1));
-        self.view.ports = ports;
-        if let ([port], None, true) = (
-            &self.view.ports[..],
+        self.view.cursor = self.view.cursor.min(devices.len().saturating_sub(1));
+        self.view.devices = devices;
+        if let ([device], None, true) = (
+            &self.view.devices[..],
             &self.view.connected,
             self.auto_connect,
         ) {
-            let port = port.clone();
-            self.connect(&port);
+            let device = device.clone();
+            self.connect(&device);
         }
     }
 
-    fn connect(&mut self, port: &Port) {
-        self.input_number += 1;
-        let number = self.input_number;
-        let sound = self.sound.clone();
-        let events = self.events.clone();
-        let lost = self.events.clone();
-        let input = Input::open(
-            &port.id,
-            move |bytes| {
+    fn connect(&mut self, device: &Device) {
+        self.connection_number += 1;
+        match self.open(device) {
+            Ok(()) => {
+                self.parser = Parser::default();
+                self.view.connected = Some(device.id.clone());
+                self.view.error = None;
+            }
+            Err(error) => {
+                self.input = None;
+                self.output = None;
+                self.view.error = Some(format!("{}: {error}", device.name));
+            }
+        }
+    }
+
+    fn open(&mut self, device: &Device) -> Result<(), alsa::Error> {
+        let number = self.connection_number;
+        let on_lost = || {
+            let events = self.events.clone();
+            move || {
+                let _ = events.send(Event::MidiLost(number));
+            }
+        };
+        if device.has_output {
+            self.output = Some(Output::open(&device.id, on_lost())?);
+        }
+        if device.has_input {
+            let sound = self.sound.clone();
+            let events = self.events.clone();
+            let on_bytes = move |bytes: &[u8]| {
                 // Sound first: the display can wait.
                 let _ = sound.send(Command::Midi(bytes.to_vec()));
                 let _ = events.send(Event::Midi(bytes.to_vec()));
-            },
-            move || {
-                let _ = lost.send(Event::MidiLost(number));
-            },
-        );
-        match input {
-            Ok(input) => {
-                self.input = Some(input);
-                self.parser = Parser::default();
-                self.view.connected = Some(port.id.clone());
-                self.view.error = None;
-            }
-            Err(error) => self.view.error = Some(format!("{}: {error}", port.name)),
+            };
+            self.input = Some(Input::open(&device.id, on_bytes, on_lost())?);
         }
+        Ok(())
     }
 
     /// Notes held by the device will never be released, so silence them.
+    /// Closing the output releases those we sent.
     fn disconnect(&mut self) {
         self.view.error = None;
-        if self.input.take().is_some() {
-            self.view.connected = None;
+        if self.view.connected.take().is_some() {
+            self.output = None;
+            self.input = None;
             self.silence();
         }
     }
@@ -438,6 +514,7 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
+    use crate::midi::tests::{all_off, Received};
 
     fn app() -> (App, Receiver<Command>) {
         let (sound, commands) = mpsc::channel();
@@ -483,6 +560,41 @@ mod tests {
         let (mut app, commands) = app();
         app.press(Button::A);
         assert!(midi(&commands).is_empty());
+    }
+
+    #[test]
+    fn note_buttons_play_the_device_on_the_chosen_channel() {
+        let (mut app, _commands) = app();
+        let device = Received::default();
+        app.output = Some(device.output());
+        app.view.connected = Some("hw:1,0,0".into());
+        app.view.screen = Screen::Settings;
+        app.press(Button::Right);
+        app.press(Button::Down);
+        app.press(Button::Left);
+        app.press(Button::L1);
+        app.press(Button::Left);
+        app.release(Button::Left);
+        app.press(Button::A);
+        app.disconnect();
+        assert_eq!(
+            device.between_sequences(),
+            [0x91, 60, 90, 0x81, 60, 0, 0x91, 72, 90, 0x81, 72, 0]
+        );
+    }
+
+    #[test]
+    fn menu_releases_the_notes_of_the_device() {
+        let (mut app, _commands) = app();
+        let device = Received::default();
+        app.output = Some(device.output());
+        app.view.screen = Screen::Play;
+        app.press(Button::Left);
+        app.press(Button::Menu);
+        app.release(Button::Left);
+        app.output = None;
+        let expected = [vec![0x90, 60, 100, 0x80, 60, 0], all_off()].concat();
+        assert_eq!(device.between_sequences(), expected);
     }
 
     #[test]
