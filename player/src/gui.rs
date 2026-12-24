@@ -3,10 +3,12 @@
 
 use std::error::Error;
 use std::ffi::{c_char, c_void, CStr};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -20,15 +22,23 @@ use crate::sound;
 
 slint::include_modules!();
 
+/// Lines of the file list.
+const FILE_ROWS: usize = 8;
 /// First and last keys of the piano, A0 and C8.
 const PIANO: std::ops::RangeInclusive<u8> = 21..=108;
 
-pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Error>> {
+pub fn run(
+    soundfont: String,
+    audio: String,
+    gain: f32,
+    files: PathBuf,
+) -> Result<(), Box<dyn Error>> {
     #[cfg(muos)]
     crate::fbdev::install()?;
     let window = MainWindow::new()?;
     window.set_ports(empty_model());
     window.set_log(empty_model());
+    window.set_files(empty_model());
     window.set_white_keys(empty_model());
     window.set_black_keys(empty_model());
     window.set_pads(empty_model());
@@ -68,7 +78,7 @@ pub fn run(soundfont: String, audio: String, gain: f32) -> Result<(), Box<dyn Er
         }
     });
 
-    let app = App::new(commands, events.clone());
+    let app = App::new(commands, events.clone(), files);
     let publish = publisher(&window);
     let app = thread::spawn(move || {
         app.run(&received, publish);
@@ -110,7 +120,8 @@ fn draw(window: &MainWindow, view: &View) {
         Screen::Devices => 0,
         Screen::Monitor => 1,
         Screen::Play => 2,
-        Screen::Settings => 3,
+        Screen::Files => 3,
+        Screen::Settings => 4,
     });
     window.set_cursor(view.cursor as i32);
     window.set_octave(view.octave.into());
@@ -145,6 +156,7 @@ fn draw(window: &MainWindow, view: &View) {
             connected: view.connected.as_ref() == Some(&device.id),
         }),
     );
+    draw_files(window, view);
     update(
         &window.get_log(),
         view.log.iter().map(|line| LogRow {
@@ -186,6 +198,45 @@ fn draw(window: &MainWindow, view: &View) {
     }
     update(&window.get_white_keys(), white.into_iter());
     update(&window.get_black_keys(), black.into_iter());
+}
+
+fn draw_files(window: &MainWindow, view: &View) {
+    // The cursor stays in the middle, except near the ends of the list.
+    let first = view
+        .file_cursor
+        .saturating_sub(FILE_ROWS / 2)
+        .min(view.files.len().saturating_sub(FILE_ROWS));
+    let song = view.song.as_ref();
+    update(
+        &window.get_files(),
+        view.files
+            .iter()
+            .skip(first)
+            .take(FILE_ROWS)
+            .map(|entry| FileRow {
+                name: entry.name.as_str().into(),
+                is_folder: entry.is_folder,
+                playing: song.is_some_and(|song| song.path == entry.path),
+            }),
+    );
+    window.set_file_cursor((view.file_cursor - first) as i32);
+    window.set_folder(view.folder_name.as_str().into());
+    window.set_file_position(if view.files.is_empty() {
+        "empty".into()
+    } else {
+        format!("{} / {}", view.file_cursor + 1, view.files.len()).into()
+    });
+    window.set_tempo(view.tempo.into());
+    window.set_song(song.map_or(Song::default(), |song| Song {
+        name: song.name.as_str().into(),
+        paused: song.is_paused,
+        progress: song.position.as_secs_f32() / song.length.as_secs_f32().max(1.0),
+        time: format!("{} / {}", minutes(song.position), minutes(song.length)).into(),
+    }));
+}
+
+fn minutes(time: Duration) -> String {
+    format!("{}:{:02}", time.as_secs() / 60, time.as_secs() % 60)
 }
 
 fn empty_model<T: Clone + 'static>() -> ModelRc<T> {
@@ -295,6 +346,7 @@ fn keyboard_button(key: char) -> Option<Button> {
         'e' => Button::R1,
         '1' => Button::L2,
         '3' => Button::R2,
+        ' ' => Button::Start,
         '+' | '=' => Button::VolumeUp,
         '-' => Button::VolumeDown,
         _ => return None,

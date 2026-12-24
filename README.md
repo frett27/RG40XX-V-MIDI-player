@@ -2,7 +2,7 @@
 
 Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with the sound played on its internal speaker.
 
-**Status:** `player` plays incoming MIDI notes, sends notes from the console buttons, and has a GPU-drawn interface. It runs on the laptop, and on the console under muOS for tests. The final system is the one of `bsp/`, whose first image is being built.
+**Status:** `player` plays incoming MIDI notes, sends notes from the console buttons, plays MIDI files to the instrument, and has a GPU-drawn interface. It runs on the laptop, and on the console under muOS for tests. The final system is the one of `bsp/`, whose first image is being built.
 
 ## Documentation
 
@@ -20,6 +20,7 @@ Listen to and control a USB MIDI device from an Anbernic RG40XX V handheld, with
 | `bsp/` | Board support package: bootloader, kernel, system image |
 | `player/` | Rust application |
 | `datasheet/` | Datasheets and standards |
+| `midi/` | Piano library, generated and not in git: see [MIDI files](#midi-files) |
 
 ## Build the application
 
@@ -56,6 +57,7 @@ In the laptop window, the keyboard replaces the console buttons:
 | L1, R1 | Q, E |
 | L2, R2 | 1, 3 |
 | Select, Menu | Tab, Escape |
+| Start | Space |
 | Volume | + and - |
 
 `gui` prints the GPU it uses, and shows it on the Devices screen. On the console it must name the Mali-G31 with Panfrost; `llvmpipe` would mean that the processor draws. To measure the frame rate, set `SLINT_DEBUG_PERFORMANCE=refresh_full_speed,console`.
@@ -67,6 +69,20 @@ cargo run --release -- listen --port virtual
 aplaymidi -l                    # in another terminal: find "Virtual RawMIDI"
 aplaymidi -p 128:0 song.mid     # with the port number found above
 ```
+
+## MIDI files
+
+The Files screen shows the `.mid` files and the folders of `/var/lib/player/midi`, or of the folder given with `--files`. A song goes to the connected instrument and to the speaker.
+
+The piano library comes from the [Aria-MIDI](https://github.com/loubbrad/aria-midi) dataset, "ext" version, which has 933,178 entries. This script takes the best recording of each classical piece found several times, and sorts them by composer, in a few seconds:
+
+```bash
+player/select-aria-midi.py ~/Téléchargements/aria-midi-v1-ext midi
+```
+
+- Result: 2,897 pieces of 86 composers, 47 MB. The output folder must not exist yet.
+- The files are transcriptions of recordings, made by a program, and so are their titles: some are wrong.
+- The dataset is under CC BY-NC-SA 4.0: no commercial use, and its licence must stay with the files. This is why `midi/` is not in git.
 
 ## Test on the console under muOS
 
@@ -81,6 +97,7 @@ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg muos" \
     cross build --release --target aarch64-unknown-linux-gnu --target-dir target/muos
 ssh $CONSOLE 'cat > /tmp/player-muos && chmod +x /tmp/player-muos' < target/muos/aarch64-unknown-linux-gnu/release/player
 ssh $CONSOLE 'cat > /tmp/muos-gui.sh && chmod +x /tmp/muos-gui.sh' < muos-gui.sh
+tar -C ../midi -cf - . | ssh $CONSOLE 'mkdir -p /tmp/midi && tar -C /tmp/midi -xf -'
 
 ssh $CONSOLE 'setsid /tmp/muos-gui.sh > /tmp/gui.log 2>&1 < /dev/null &'   # start
 ssh $CONSOLE killall player-muos                                         # stop, back to the menu
@@ -89,7 +106,7 @@ ssh $CONSOLE killall player-muos                                         # stop,
 - Always start the interface with `muos-gui.sh`: it pauses the muOS menu and its sound, and keeps the console awake. The console does not go to sleep until the interface is stopped.
 - For `list`, `demo` and `listen`, run `/tmp/player-muos` directly, with `XDG_RUNTIME_DIR=/run PIPEWIRE_RUNTIME_DIR=/run` and `--soundfont /opt/muos/share/soundfont/GeneralUser-GS.sf2`.
 - `/tmp/gui.log` shows the audio dropouts.
-- `cat /proc/asound/card3/midi0` counts the MIDI bytes sent (`Tx`) and received (`Rx`). A note is 6 bytes, the safety sequence 96.
+- `cat /proc/asound/card3/midi0` counts the MIDI bytes sent (`Tx`) and received (`Rx`). A note is 6 bytes, the safety sequence 240.
 - Picture of the screen: `/opt/muos/frontend/mufbset -g /tmp/shot.png`, on the console.
 
 What muOS does differently is explained in [bsp/README.md](bsp/README.md#muos-the-test-bench).

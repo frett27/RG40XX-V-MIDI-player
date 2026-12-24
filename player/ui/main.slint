@@ -16,6 +16,19 @@ export struct LogRow {
     detail: string,
 }
 
+export struct FileRow {
+    name: string,
+    is-folder: bool,
+    playing: bool,
+}
+
+export struct Song {
+    name: string, // empty when nothing plays
+    paused: bool,
+    progress: float, // 0 to 1
+    time: string,
+}
+
 export struct BlackKey {
     position: int, // white keys on its left
     channel: int, // 0 when released
@@ -44,11 +57,11 @@ global Theme {
 component Tab inherits Rectangle {
     in property <string> title;
     in property <bool> active;
-    width: 98px;
+    width: 84px;
     Text {
         text: root.title;
         color: root.active ? Theme.text : Theme.dim;
-        font-size: 17px;
+        font-size: 16px;
         font-weight: root.active ? 700 : 400;
     }
     Rectangle {
@@ -86,7 +99,8 @@ component Header inherits Rectangle {
         Tab { title: "Devices"; active: root.screen == 0; }
         Tab { title: "Monitor"; active: root.screen == 1; }
         Tab { title: "Play"; active: root.screen == 2; }
-        Tab { title: "Settings"; active: root.screen == 3; }
+        Tab { title: "Files"; active: root.screen == 3; }
+        Tab { title: "Settings"; active: root.screen == 4; }
         VerticalLayout { alignment: center; Keycap { text: "R1"; } }
         Rectangle { }
         if root.muted: Text {
@@ -360,6 +374,104 @@ component Play inherits Rectangle {
     }
 }
 
+component Files inherits Rectangle {
+    in property <[FileRow]> files;
+    in property <int> cursor;
+    in property <string> folder;
+    in property <string> position;
+    in property <Song> song;
+    in property <int> tempo;
+
+    Text {
+        x: 16px;
+        y: 10px;
+        width: 480px;
+        text: root.folder == "" ? "MIDI files" : root.folder;
+        color: Theme.dim;
+        font-size: 14px;
+        overflow: elide;
+    }
+    Text {
+        x: parent.width - self.width - 16px;
+        y: 10px;
+        text: root.position;
+        color: Theme.dim;
+        font-size: 14px;
+    }
+
+    for file[index] in root.files: Rectangle {
+        x: 12px;
+        y: 34px + index * 35px;
+        width: parent.width - 24px;
+        height: 33px;
+        border-radius: 6px;
+        background: index == root.cursor ? Theme.panel : transparent;
+        border-width: index == root.cursor ? 2px : 0px;
+        border-color: Theme.accent;
+        Text {
+            x: 12px;
+            width: parent.width - 44px;
+            text: file.name;
+            color: file.playing ? Theme.accent : Theme.text;
+            font-size: 16px;
+            overflow: elide;
+        }
+        if file.is-folder: Text {
+            x: parent.width - 24px;
+            text: ">";
+            color: Theme.dim;
+            font-size: 16px;
+        }
+    }
+
+    Rectangle {
+        x: 12px;
+        y: parent.height - self.height - 8px;
+        width: parent.width - 24px;
+        height: 72px;
+        border-radius: 8px;
+        background: Theme.panel;
+        Text {
+            x: 14px;
+            y: 10px;
+            width: 440px;
+            text: root.song.name == "" ? "Nothing playing" : root.song.name;
+            color: root.song.name == "" ? Theme.dim : Theme.text;
+            font-size: 16px;
+            overflow: elide;
+        }
+        Text {
+            x: parent.width - self.width - 14px;
+            y: 11px;
+            text: root.song.name == "" ? "" : root.song.paused ? "PAUSED" : root.song.time;
+            color: root.song.paused ? Theme.warning : Theme.dim;
+            font-size: 14px;
+        }
+        Rectangle {
+            x: 14px;
+            y: 47px;
+            width: 480px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.line;
+            Rectangle {
+                x: 0px;
+                width: parent.width * clamp(root.song.progress, 0, 1);
+                height: parent.height;
+                border-radius: 3px;
+                background: Theme.accent;
+            }
+        }
+        Text {
+            x: parent.width - self.width - 14px;
+            y: 41px;
+            text: "Tempo " + root.tempo + "%";
+            color: root.tempo == 100 ? Theme.dim : Theme.accent;
+            font-size: 14px;
+        }
+    }
+}
+
 component SettingRow inherits Rectangle {
     in property <string> name;
     in property <string> value;
@@ -414,6 +526,12 @@ export component MainWindow inherits Window {
     in property <int> channel;
     in property <int> velocity;
     in property <int> setting;
+    in property <[FileRow]> files;
+    in property <int> file-cursor;
+    in property <string> folder;
+    in property <string> file-position;
+    in property <Song> song;
+    in property <int> tempo;
     in property <int> volume;
     in property <bool> muted;
     in property <string> status;
@@ -473,7 +591,17 @@ export component MainWindow inherits Window {
         white-keys: root.white-keys;
         black-keys: root.black-keys;
     }
-    if root.screen == 3: Settings {
+    if root.screen == 3: Files {
+        y: 46px;
+        height: root.height - 76px;
+        files: root.files;
+        cursor: root.file-cursor;
+        folder: root.folder;
+        position: root.file-position;
+        song: root.song;
+        tempo: root.tempo;
+    }
+    if root.screen == 4: Settings {
         y: 46px;
         height: root.height - 76px;
         selected: root.setting;
@@ -486,7 +614,8 @@ export component MainWindow inherits Window {
         height: 30px;
         hint: root.screen == 0 ? "A  connect / disconnect    Select  mute    Menu  all notes off"
             : root.screen == 1 ? "Select  mute    Menu  all notes off"
-            : root.screen == 3 ? "D-pad  choose / change    Select  mute    Menu  all notes off"
+            : root.screen == 3 ? "A  open / play    B  back    Start  pause    L2 / R2  tempo    Menu  stop"
+            : root.screen == 4 ? "D-pad  choose / change    Select  mute    Menu  all notes off"
             : "L2 / R2  octave    Select  mute    Menu  all notes off";
         status: root.status;
         warning: root.warning;

@@ -128,7 +128,7 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | CTL-1 | Send notes from the console buttons, with a selectable channel, octave and velocity. | 1 |
 | CTL-2 | Send "all notes off" on every channel with one button, from any screen. | 1 |
 | CTL-3 | Send Control Change and Program Change. | 2 |
-| CTL-4 | Play a `.mid` file from the card to the device: play, pause, stop, tempo. | 2 |
+| CTL-4 | Play a `.mid` file from the card to the device: play, pause, stop, tempo (50 to 150%). | 2 |
 | CTL-5 | Send Pitch Bend or a Control Change from the stick. | 3 |
 
 ### System
@@ -147,7 +147,7 @@ A lost Note Off can leave a note playing, or a coil powered.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| SAF-1 | On stop, pause, device change, exit and shutdown: send Note Off for each active note, then CC 123 and CC 120. | 1 |
+| SAF-1 | On stop, pause, device change, exit and shutdown: send Note Off for each active note, then, on each channel, release the three pedals (CC 64, 66, 67) and send CC 123 and CC 120. | 1 |
 | SAF-2 | After a crash, send the same sequence at restart, before anything else. | 1 |
 | SAF-3 | After a reconnection, send the same sequence before any new note. | 1 |
 
@@ -160,7 +160,7 @@ Proposed screens, on 640 × 480 **(to confirm)**:
 1. **Devices**: list of ports, connection state. *Written.*
 2. **Monitor**: live messages, active notes. *Written.*
 3. **Play**: notes from the buttons. *Written, for the synth and the device.*
-4. **Files**: `.mid` list and transport.
+4. **Files**: `.mid` list and transport. *Written.*
 5. **Settings**: channel, velocity, SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
 
 | Control | Action |
@@ -169,12 +169,14 @@ Proposed screens, on 640 × 480 **(to confirm)**:
 | Select | Mute / unmute the synth |
 | D-pad | Move, change a value |
 | A / B | Confirm / back |
-| Start | Play / pause |
-| Menu | All notes off (CTL-2) |
+| Start | Play / pause the song, from any screen |
+| Menu | Stop the song and all notes off (CTL-2) |
 | Volume | Synth volume |
 | Power | Shut down |
 
 In the **Play** screen, the D-pad and A B X Y send notes instead, and L2 / R2 change the octave.
+
+In the **Files** screen, A opens a folder or plays a file, B goes back, left and right move by a page, and L2 / R2 change the tempo.
 
 ## Performance targets
 
@@ -239,7 +241,7 @@ muOS is the test bench for MIDI and sound; the product runs on a dedicated syste
 | # | Question | Assumption used here |
 | --- | --- | --- |
 | 1 | Should the speaker play the notes sent by the console as well as those received? | Yes, both, with a mute |
-| 2 | Is the DOREMiDi adapter an MTU-10, and which instrument is behind it? | MTU-10; any DIN MIDI instrument |
+| 2 | Is the DOREMiDi adapter an MTU-10? The instrument behind it is a **Yamaha Disklavier**, a piano whose keys and pedals move | MTU-10 |
 | 3 | Is the panel version 1? (the RAM is LPDDR4) | Version 1, from `lcd_type=old` |
 | 4 | Is a second microSD card available for the BSP? | Yes, confirmed |
 | 5 | How much current can the console supply on USB-C? | Low-power devices only until measured |

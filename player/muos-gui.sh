@@ -6,6 +6,7 @@
 
 PLAYER=${PLAYER:-/tmp/player-muos}
 SOUNDFONT=${SOUNDFONT:-/opt/muos/share/soundfont/GeneralUser-GS.sf2}
+FILES=${FILES:-/tmp/midi}
 ACTIVITY=/run/muos/input_activity
 
 # PipeWire is not found otherwise from an SSH session.
@@ -31,7 +32,7 @@ MENU=$(pidof muxfrontend)
 [ -n "$SPEAKER" ] && menu_sound -d
 [ -n "$MENU" ] && kill -STOP $MENU
 
-"$PLAYER" gui --soundfont "$SOUNDFONT" &
+"$PLAYER" gui --soundfont "$SOUNDFONT" --files "$FILES" &
 PID=$!
 
 restore() {

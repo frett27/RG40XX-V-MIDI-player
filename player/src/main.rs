@@ -4,9 +4,11 @@ mod app;
 mod buttons;
 #[cfg(muos)]
 mod fbdev;
+mod files;
 mod gui;
 mod message;
 mod midi;
+mod song;
 mod sound;
 
 use std::error::Error;
@@ -28,7 +30,8 @@ Options:
   --soundfont FILE   Default: /usr/share/sounds/sf2/FluidR3_GM.sf2
   --port NAME        MIDI input, as shown by `list`. Default: the first one
   --audio NAME       ALSA audio output. Default: default
-  --gain NUMBER      Synth level. Default: 2.0";
+  --gain NUMBER      Synth level. Default: 2.0
+  --files FOLDER     MIDI files. Default: /var/lib/player/midi";
 
 fn main() -> ExitCode {
     match run() {
@@ -46,12 +49,14 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut soundfont = "/usr/share/sounds/sf2/FluidR3_GM.sf2".to_string();
     let mut audio = "default".to_string();
     let mut gain = 2.0;
+    let mut files = "/var/lib/player/midi".to_string();
     let mut port = None;
     while let Some(option) = args.next() {
         let value = args.next().ok_or(USAGE)?;
         match option.as_str() {
             "--soundfont" => soundfont = value,
             "--audio" => audio = value,
+            "--files" => files = value,
             "--port" => port = Some(value),
             "--gain" => gain = value.parse().map_err(|_| USAGE)?,
             _ => return Err(USAGE.into()),
@@ -59,7 +64,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     match command.as_str() {
-        "gui" => gui::run(soundfont, audio, gain),
+        "gui" => gui::run(soundfont, audio, gain, files.into()),
         "list" => list(),
         "demo" => Sound::open(&soundfont, &audio, gain)?.demo(),
         "listen" => {

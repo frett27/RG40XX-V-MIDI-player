@@ -5,7 +5,7 @@
 
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
@@ -142,14 +142,37 @@ impl Drop for Input {
     }
 }
 
-/// An open MIDI output. It releases every note of the device when it is opened,
-/// because a crash or an unplugged cable may have left some, and when dropped.
+/// Pedals of a piano: sustain, sostenuto, soft. On a player piano they move.
+const PEDALS: [u8; 3] = [64, 66, 67];
+
+/// An open MIDI output. It releases every note and pedal of the device when it
+/// is opened, because a crash or an unplugged cable may have left some, and
+/// when dropped.
 pub struct Output {
-    /// None only while it is being dropped.
-    bytes: Option<Sender<Vec<u8>>>,
+    sender: OutputSender,
     thread: Option<JoinHandle<()>>,
-    /// Channel and key of the notes sent and not released.
-    active: Vec<(u8, u8)>,
+}
+
+/// Sends to an `Output`, from any thread. Does nothing once it is closed.
+#[derive(Clone)]
+pub struct OutputSender(Sender<ToSend>);
+
+enum ToSend {
+    Message(Vec<u8>),
+    Release,
+    Close,
+}
+
+impl OutputSender {
+    /// Send one whole message.
+    pub fn send(&self, message: &[u8]) {
+        let _ = self.0.send(ToSend::Message(message.to_vec()));
+    }
+
+    /// Release every note and pedal.
+    pub fn release(&self) {
+        let _ = self.0.send(ToSend::Release);
+    }
 }
 
 impl Output {
@@ -165,69 +188,72 @@ impl Output {
         mut writer: impl Write + Send + 'static,
         on_lost: impl FnOnce() + Send + 'static,
     ) -> Self {
-        let (bytes, to_send) = mpsc::channel::<Vec<u8>>();
+        let (sender, to_send) = mpsc::channel();
         let thread = thread::spawn(move || {
-            for bytes in to_send {
-                if let Err(error) = writer.write_all(&bytes) {
-                    eprintln!("MIDI output stopped: {error}");
-                    return on_lost();
-                }
-            }
-            if let Err(error) = writer.flush() {
-                eprintln!("MIDI output not finished: {error}");
+            if let Err(error) = write(&mut writer, &to_send) {
+                eprintln!("MIDI output stopped: {error}");
+                on_lost();
             }
         });
-        let mut output = Self {
-            bytes: Some(bytes),
+        Self {
+            sender: OutputSender(sender),
             thread: Some(thread),
-            active: Vec::new(),
-        };
-        output.all_notes_off();
-        output
+        }
     }
 
-    pub fn note_on(&mut self, channel: u8, key: u8, velocity: u8) {
-        if !self.active.contains(&(channel, key)) {
-            self.active.push((channel, key));
-        }
-        self.send(vec![0x90 | channel, key, velocity]);
-    }
-
-    pub fn note_off(&mut self, channel: u8, key: u8) {
-        self.active.retain(|note| *note != (channel, key));
-        self.send(vec![0x80 | channel, key, 0]);
-    }
-
-    /// Some instruments ignore "all notes off", others only know "all sound
-    /// off", so send the Note Off of each active note, then both.
-    pub fn all_notes_off(&mut self) {
-        let mut bytes = Vec::new();
-        for (channel, key) in self.active.drain(..) {
-            bytes.extend([0x80 | channel, key, 0]);
-        }
-        for channel in 0..16 {
-            bytes.extend([0xb0 | channel, 123, 0, 0xb0 | channel, 120, 0]);
-        }
-        self.send(bytes);
-    }
-
-    fn send(&self, bytes: Vec<u8>) {
-        if let Some(sender) = &self.bytes {
-            // Fails only when the port went away: `on_lost` tells it.
-            let _ = sender.send(bytes);
-        }
+    pub fn sender(&self) -> &OutputSender {
+        &self.sender
     }
 }
 
 impl Drop for Output {
     fn drop(&mut self) {
-        self.all_notes_off();
-        // The thread sends what is left, then ends.
-        self.bytes = None;
+        let _ = self.sender.0.send(ToSend::Close);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
     }
+}
+
+fn write(writer: &mut impl Write, to_send: &Receiver<ToSend>) -> io::Result<()> {
+    // Channel and key of the notes sent and not released.
+    let mut active = Vec::new();
+    writer.write_all(&release(&mut active))?;
+    for item in to_send {
+        match item {
+            ToSend::Message(bytes) => {
+                if let [status, key, velocity] = bytes[..] {
+                    let note = (status & 0x0f, key);
+                    if matches!(status & 0xf0, 0x80 | 0x90) {
+                        active.retain(|other| *other != note);
+                    }
+                    if status & 0xf0 == 0x90 && velocity > 0 {
+                        active.push(note);
+                    }
+                }
+                writer.write_all(&bytes)?;
+            }
+            ToSend::Release => writer.write_all(&release(&mut active))?,
+            ToSend::Close => break,
+        }
+    }
+    writer.write_all(&release(&mut active))?;
+    writer.flush()
+}
+
+/// Some instruments ignore "all notes off" (123), others only know "all sound
+/// off" (120), so release each active note and the pedals, then send both.
+fn release(active: &mut Vec<(u8, u8)>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (channel, key) in active.drain(..) {
+        bytes.extend([0x80 | channel, key, 0]);
+    }
+    for channel in 0..16 {
+        for controller in PEDALS.into_iter().chain([123, 120]) {
+            bytes.extend([0xb0 | channel, controller, 0]);
+        }
+    }
+    bytes
 }
 
 struct RawOutput(Rawmidi);
@@ -279,23 +305,27 @@ pub mod tests {
     }
 
     pub fn all_off() -> Vec<u8> {
-        (0xb0..=0xbf)
-            .flat_map(|status| [status, 123, 0, status, 120, 0])
-            .collect()
+        release(&mut Vec::new())
     }
 
     #[test]
     fn a_held_note_is_released_when_the_output_closes() {
         let device = Received::default();
-        let mut output = device.output();
-        output.note_on(2, 60, 100);
-        output.note_on(2, 64, 100);
-        output.note_off(2, 60);
+        let output = device.output();
+        output.sender().send(&[0x92, 60, 100]);
+        output.sender().send(&[0x92, 64, 100]);
+        // A velocity of 0 is a release.
+        output.sender().send(&[0x92, 60, 0]);
         drop(output);
         assert_eq!(
             device.between_sequences(),
-            [0x92, 60, 100, 0x92, 64, 100, 0x82, 60, 0, 0x82, 64, 0]
+            [0x92, 60, 100, 0x92, 64, 100, 0x92, 60, 0, 0x82, 64, 0]
         );
+    }
+
+    #[test]
+    fn the_pedals_are_released() {
+        assert!(all_off().starts_with(&[0xb0, 64, 0, 0xb0, 66, 0, 0xb0, 67, 0]));
     }
 
     #[test]
