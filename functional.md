@@ -185,13 +185,17 @@ In the **Play** screen, the D-pad and A B X Y send notes instead, and L2 / R2 ch
 
 In the **Files** screen, A opens a folder or plays a file, B goes back, left and right move by a page, and L2 / R2 change the tempo.
 
+Hold Menu at power-on to open `usbdisk` instead. L1 / R1 switch Help and Files. A opens a folder, B goes back, X asks to delete, Start asks to restart into `player`.
+
 | Devices | Play |
 | --- | --- |
 | ![Devices screen](images/devices.png) | ![Play screen](images/play.png) |
 | **Files, folders** | **Files, song playing** |
 | ![List of composers](images/library.png) | ![Song playing](images/files.png) |
-| **Settings** | |
-| ![Settings screen](images/settings.png) | |
+| **Settings** | **USB disk, Help** |
+| ![Settings screen](images/settings.png) | ![USB disk Help screen](images/usbdisk-help.png) |
+| **USB disk, Files** | **USB disk on the computer** |
+| ![USB disk Files screen](images/usbdisk-files.png) | ![MIDI disk opened on a desktop](images/usbdisk-desktop.png) |
 
 ## Performance targets
 

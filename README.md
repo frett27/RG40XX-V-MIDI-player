@@ -41,9 +41,26 @@ This is for a console with our system. To install it, see [bsp/install.md](bsp/i
 
 **Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
 
-**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. Unplug the MIDI adapter, then plug a data USB cable from the console to a computer. The computer sees a disk named MIDI: copy `.mid` files into folders, eject the disk, then restart without holding Menu. The same screen can browse and delete files with the buttons, while the computer is not using the disk. Details of the disk are in [bsp/README.md](bsp/README.md#usb-disk).
+**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. The start-up picture reminds you of this. Details of the disk are in [bsp/README.md](bsp/README.md#usb-disk).
 
 ![Picture shown while the console starts](bsp/splash.png)
+
+1. Unplug the MIDI adapter. The USB-C port cannot talk to the computer and to the adapter at the same time.
+2. On the Help screen, read the steps. L1 or R1 opens Files, to browse or delete pieces on the console.
+3. Plug a data USB cable from the console to the computer. The Help screen then shows `Computer`.
+4. The computer sees a disk named MIDI. Copy `.mid` files into the composer folders, as on the Files screen.
+5. Eject the disk on the computer, then unplug the cable.
+6. Press Start, confirm, and restart without holding Menu. `player` then lists the new files.
+
+While the computer uses the disk, Files on the console asks you to eject it first. Delete on the console asks for A to confirm.
+
+| Help, no computer | Files, composers |
+| --- | --- |
+| ![USB disk Help screen](images/usbdisk-help.png) | ![USB disk Files screen](images/usbdisk-files.png) |
+| **Files, one composer** | **Delete a piece** |
+| ![USB disk folder of Chopin](images/usbdisk-folder.png) | ![USB disk delete confirmation](images/usbdisk-delete.png) |
+| **Help, computer connected** | **The disk on the computer** |
+| ![USB disk Help screen with a computer](images/usbdisk-computer.png) | ![MIDI disk opened on a desktop](images/usbdisk-desktop.png) |
 
 **Connect an instrument.** Plug in the adapter, before or after the start. The speaker then turns off, because the instrument makes its own sound, and the screen shows `MUTED`. Press Select to hear both. The speaker comes back when the adapter is unplugged.
 
