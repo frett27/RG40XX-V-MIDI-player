@@ -8,7 +8,7 @@ System image that starts the console directly into `player`. **Not started on th
 | --- | --- |
 | Project | [Armbian build](https://github.com/armbian/build) |
 | Board | `anbernic-rg40xxv-ddr3`, changed by our configuration `rg40xxv-lpddr4` |
-| Branch | `edge` (kernel 7.3) |
+| Branch | `edge`, kernel fixed at 7.3.9 |
 | Starting commit | `c4d8143475949c587e013b4c8638abd6fd657b2c`, the merge of [#11912](https://github.com/armbian/build/pull/11912) |
 | Bootloader | U-Boot v2026.10, `anbernic_rg40xxv_lpddr4_defconfig`, added by our patch |
 | Device tree | `sun50i-h700-anbernic-rg40xx-v` (panel version 1, to confirm) |
@@ -42,7 +42,7 @@ Found on 2026-12-24 with muOS 2606.0, kernel 4.9.170. The steps to run `player` 
 From a checkout of Armbian at the starting commit, outside this repository:
 
 ```bash
-USERPATCHES_PATH=<this folder>/userpatches ./compile.sh rg40xxv-lpddr4 build
+USERPATCHES_PATH=<this folder>/userpatches ./compile.sh rg40xxv-lpddr4 build KERNEL_GIT=shallow
 ```
 
 The image is written to `output/images/` in the Armbian folder.
