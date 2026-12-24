@@ -1,6 +1,6 @@
 # BSP
 
-System image that starts the console directly into `player`. **Not started on the console yet**: the first image was built on 2026-12-24. The reasons for the choice are in [functional.md](../functional.md#bsp).
+System image that starts the console directly into `player`. The base image started on the console on 2026-12-24, and `player` was then added to it over SSH. The image that already contains `player` has not been started yet. The reasons for the choice are in [functional.md](../functional.md#bsp).
 
 **To build the image and write it to a card, follow [install.md](install.md).**
 
@@ -13,7 +13,7 @@ System image that starts the console directly into `player`. **Not started on th
 | Branch | `edge`, kernel fixed at 7.3.9 |
 | Starting commit | `c4d8143475949c587e013b4c8638abd6fd657b2c`, the merge of [#11912](https://github.com/armbian/build/pull/11912) |
 | Bootloader | U-Boot v2026.10, `anbernic_rg40xxv_lpddr4_defconfig`, added by our patch |
-| Device tree | `sun50i-h700-anbernic-rg40xx-v` (panel version 1, to confirm) |
+| Device tree | `sun50i-h700-anbernic-rg40xx-v` (panel version 1) |
 | Build machine | Docker, 8 GB of RAM, about 50 GB free |
 
 ## Our console
@@ -23,7 +23,7 @@ Read over SSH from muOS on 2026-12-24.
 | Item | Value | Source |
 | --- | --- | --- |
 | RAM | LPDDR4, 672 MHz | `dram_type` = 8 and `dram_clk` in `/proc/device-tree/dram` |
-| Panel | Probably version 1 | `lcd_type=old` in `/proc/cmdline` |
+| Panel | Version 1 | `lcd_type=old` in `/proc/cmdline`, and the screen works with this device tree |
 
 Armbian only has the LPDDR3 board, so `userpatches/` changes two things: the memory settings of the bootloader, taken from U-Boot's `anbernic_rg35xx_h700_defconfig`, and the panel version. If the screen stays dark, set `fdtfile=sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb` in `/boot/armbianEnv.txt`.
 
@@ -58,10 +58,10 @@ The image is written to `output/images/` in the Armbian folder.
 ## Steps
 
 1. **Identify the console** from muOS over SSH: RAM type and panel version. *Done, see [Our console](#our-console).*
-2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons.
+2. **Build the image without `player`** and start it from the separate card. Check screen, Wi-Fi, SSH, sound and buttons. *Started on 2026-12-24: screen, GPU, Wi-Fi and SSH work. Sound and buttons are detected, to be tried by hand.*
 3. **Check USB MIDI**: plug in a device through the OTG adapter, and look for `/dev/snd/midiC*`.
-4. **Add our layer**: see [Image with `player`](#image-with-player). *Image built on 2026-12-24 and its content checked, not started yet.*
-5. **Measure the start-up time** against the target.
+4. **Add our layer**: see [Image with `player`](#image-with-player). *Same content installed over SSH on the base image: `player` starts alone after a restart. The complete image is not started yet.*
+5. **Measure the start-up time** against the target. *First measure, from the start of the kernel: `player` is launched at 11 s, opens the screen at 22 s and the sound at 30 s.*
 
 ## Image with `player`
 
@@ -73,6 +73,7 @@ The image is written to `output/images/` in the Armbian folder.
 | Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
 | `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
 | `player.service` | Starts `player` at power-on, and again 2 s after a crash (SYS-1). No login prompt on the screen |
+| Speaker | `player-mixer` sets its level. It replaces the script of Armbian, which fails because it uses control names that `amixer sset` does not know |
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
 | SSH | `root`, only with the key put in the image. No question at the first login |
 
