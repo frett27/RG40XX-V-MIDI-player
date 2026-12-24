@@ -73,7 +73,8 @@ The image is written to `output/images/` in the Armbian folder.
 | Packages | Listed in the configuration: ALSA, FluidR3 SoundFont, Mesa for the GPU. Checked with `player` in an ARM64 Debian trixie container |
 | `/var/lib/player/midi` | Piano library, see [README.md](../README.md#midi-files) |
 | `player.service` | Starts `player` at power-on, before the network, and again 2 s after a crash (SYS-1). No login prompt on the screen |
-| `player-first.service` | Makes the other services wait for the first image, 15 s at most |
+| `player-first.service` | Makes the other services wait for the first image, 15 s at most. After that, it shows the reason on the screen |
+| Start-up picture | Replaces the messages of Linux, see [Start-up picture and logs](#start-up-picture-and-logs) |
 | `wifi-recovery.service` | Resets the Wi-Fi chip if it did not start. Seen once in 5 restarts by software on 2026-12-24: `failed to download firmware` in the kernel messages, no `wlan0`. The reset was tested on a working chip only |
 | Speaker | `player-mixer` sets its level. It replaces the script of Armbian, which fails because it uses control names that `amixer sset` does not know |
 | Stick light | Off. Armbian shows a rainbow, which takes 17% of a core |
@@ -98,6 +99,31 @@ ssh root@<console> 'cat > /usr/local/bin/player.new && chmod +x /usr/local/bin/p
 Its messages are in `journalctl -u player`.
 
 The console also has an HDMI output. If the interface goes to the wrong screen, set `PLAYER_OUTPUT` to the name of the output, for example `DPI-1`. The names are in `/sys/class/drm/`, after `card0-`.
+
+## Start-up picture and logs
+
+The initramfs shows a picture about 1 s after Linux starts, and it stays until the first image of `player`. The screen is black before that, for about 7 s after power-on: the bootloader has no driver for it.
+
+![Start-up picture](splash.png)
+
+To change it, run `bsp/make-splash.py`, or `bsp/make-splash.py <picture>` for another one, then build the image. On a console already installed:
+
+```bash
+scp bsp/userpatches/overlay/player/usr/local/share/player/splash.raw root@<console>:/usr/local/share/player/
+ssh root@<console> update-initramfs -u
+```
+
+The picture stays because nothing is written on the text console: `console=serial` in `/boot/armbianEnv.txt`, and no keyboard and font setup. To see the messages of Linux again, put `console=both` there.
+
+The logs are on the card, and at most 30 s are lost in a power cut. Armbian keeps them in memory, and lost them all.
+
+| To see | Command on the console |
+| --- | --- |
+| Messages of `player` | `journalctl -b -u player` |
+| Everything since the start | `journalctl -b` |
+| The start before | `journalctl -b -1` |
+
+If the console is not on the network, put its card in a Linux computer: `sudo journalctl -D <card>/var/log/journal`.
 
 ## Start-up time
 

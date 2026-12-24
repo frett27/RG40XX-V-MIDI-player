@@ -112,5 +112,6 @@ To go back to muOS, turn the console off and put the muOS card back in slot 1.
 | The reader appears in `lsusb`, but the card not in `lsblk` | Dock, reader or card | Put the card in again, plug the reader directly into the computer, try another reader |
 | The screen shows a login prompt | This is the base image, without `player` | Use the [image with `player`](README.md#image-with-player) |
 | `REMOTE HOST IDENTIFICATION HAS CHANGED` from `ssh` | The console has the same address under muOS and Armbian, but another key | `ssh-keygen -R <console>`, then connect again |
+| The start-up picture is replaced by text after 15 s | `player` does not start: the text says why | See [the logs](README.md#start-up-picture-and-logs) |
 | Dark screen, but the console is on the Wi-Fi | Other panel version | Over SSH, change `fdtfile` as described in [Our console](README.md#our-console), then restart |
 | Dark screen and no Wi-Fi after 5 minutes | The bootloader does not start: memory type or settings | Go back to muOS and check the memory type |
