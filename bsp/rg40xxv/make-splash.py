@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
-FONTS = HERE / "../player/fonts"
+FONTS = HERE / "../../player/fonts"
 RAW = HERE / "userpatches/overlay/player/usr/local/share/player/splash.raw"
 SIZE = (640, 480)
 SMOOTH = 4
