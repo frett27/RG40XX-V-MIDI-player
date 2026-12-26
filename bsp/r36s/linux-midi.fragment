@@ -1,0 +1,5 @@
+# USB MIDI adapters use the standard ALSA driver. The R36S kernel
+# configuration of the base image leaves it out.
+CONFIG_SND_RAWMIDI=y
+CONFIG_SND_USB=y
+CONFIG_SND_USB_AUDIO=y

@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = HERE.parent.parent
 FONTS = ROOT / "usbdisk/fonts"
 OUT = ROOT / "images"
 SIZE = (640, 480)

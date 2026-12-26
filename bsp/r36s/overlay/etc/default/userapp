@@ -1,0 +1,5 @@
+# Start the MIDI player, not the game menu of the base image.
+APP=/usr/local/bin/player
+APP_ARGS="gui --audio plughw:0 --files /var/lib/player/midi --soundfont /usr/share/sounds/sf2/FluidR3_GM.sf2"
+APP_USER=root
+APP_LOG=/var/log/player.log

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The MIDI player reads the hardware buttons itself. The gamepad daemon of
+# the base image would publish a second device with the same keys.
+exit 0

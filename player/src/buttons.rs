@@ -124,6 +124,10 @@ fn button(code: KeyCode, is_muos: bool) -> Option<Button> {
         KeyCode::BTN_SELECT => Button::Select,
         KeyCode::BTN_START => Button::Start,
         KeyCode::BTN_MODE => Button::Menu,
+        // linux-r36s publishes Select, Start and FN as F-keys.
+        KeyCode::BTN_TRIGGER_HAPPY1 => Button::Select,
+        KeyCode::BTN_TRIGGER_HAPPY2 => Button::Start,
+        KeyCode::BTN_TRIGGER_HAPPY5 => Button::Menu,
         KeyCode::KEY_VOLUMEUP => Button::VolumeUp,
         KeyCode::KEY_VOLUMEDOWN => Button::VolumeDown,
         _ => return None,

@@ -1,6 +1,6 @@
 # Build the image and write it to a card
 
-From nothing to a console started on our system. The versions, and the reasons for them, are in [README.md](../README.md). To download a published image and write it with Raspberry Pi Imager, follow [Install](../README.md#install).
+From nothing to a RG40XX V started on our system. The versions, and the reasons for them, are in [README.md](../../README.md). To download a published image and write it with Raspberry Pi Imager, follow [Install](../../README.md#install). Other platforms: [../README.md](../README.md).
 
 ## What you need
 
@@ -55,7 +55,7 @@ git checkout --detach FETCH_HEAD
 From the folder of this repository:
 
 ```bash
-export USERPATCHES_PATH=$PWD/bsp/userpatches
+export USERPATCHES_PATH=$PWD/bsp/rg40xxv/userpatches
 cd ~/.cache/rg40xxv-bsp/armbian-build
 ./compile.sh rg40xxv-lpddr4 build KERNEL_GIT=shallow
 ```
@@ -69,7 +69,7 @@ The kernel is compiled, which took about 30 minutes on 8 cores. The image is the
 From the folder of this repository:
 
 ```bash
-bsp/add-wifi.sh ~/.cache/rg40xxv-bsp/armbian-build/output/images/<image>.img \
+bsp/rg40xxv/add-wifi.sh ~/.cache/rg40xxv-bsp/armbian-build/output/images/<image>.img \
     ~/.cache/rg40xxv-bsp/card.img <network name>
 ```
 

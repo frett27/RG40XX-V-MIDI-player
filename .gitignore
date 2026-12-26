@@ -2,7 +2,7 @@
 /.worktrees/
 
 # Example written by the Armbian build
-/bsp/userpatches/config-example.conf
+/bsp/rg40xxv/userpatches/config-example.conf
 
 # System images, too large for git
 *.img
@@ -12,4 +12,4 @@
 /midi/
 
 # What build-player-image.sh puts in the image: program, music, SSH key
-/bsp/userpatches/overlay/payload/
+/bsp/rg40xxv/userpatches/overlay/payload/
