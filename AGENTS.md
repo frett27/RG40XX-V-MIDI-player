@@ -7,8 +7,8 @@ Several chats work on this project at the same time. Read this file before chang
 | Subject | Single source |
 | --- | --- |
 | What the product does, decisions, milestones | `functional.md` |
-| Console facts, choices for the system image | `bsp/README.md` |
-| Building the image and writing the card | `bsp/install.md` |
+| Console facts, choices for the system image | `bsp/README.md`, then the platform folder |
+| Building the image and writing the card | the platform `install.md` |
 | Building and using the application, datasheets | `README.md` |
 | Who does what, current state | this file |
 
@@ -24,9 +24,10 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
-| System image | `bsp/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet. USB disk: Menu at boot starts `usbdisk`. On 2026-12-24 the computer saw the gadget disk (`musb-hdrc.5.auto`, label MIDI) and a file written there was kept |
+| System image | `bsp/rg40xxv/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet. USB disk: Menu at boot starts `usbdisk`. On 2026-12-24 the computer saw the gadget disk (`musb-hdrc.5.auto`, label MIDI) and a file written there was kept |
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under Armbian. MIDI files: whole songs played to the Disklavier. Interface on egui, with our own display library `egui-mali/`. `usbdisk/` is the Menu-boot file manager |
 | Documents, console tests | root files | MIDI input confirmed by the user |
+| R36S | `bsp/r36s/` | 2026-12-26: original card identified as Panel 4, not written. Spare-card image in progress. Facts: [bsp/r36s/README.md](bsp/r36s/README.md) |
 
 ## Working with git
 
@@ -69,7 +70,7 @@ git branch -d midi-output
 - [x] A MIDI file played on the Disklavier: judged fine by the user on 2026-12-24
 - [x] First start of the Armbian image: screen, GPU, Wi-Fi, SSH
 - [x] Under Armbian, tried by hand: sound, buttons, MIDI files played to the adapter
-- [ ] Audio dropouts under Armbian, speaker on: cause found and corrected on 2026-12-24, see [Processor speed](bsp/README.md#processor-speed). To be confirmed by the user's ear and by the 30-minute test
+- [ ] Audio dropouts under Armbian, speaker on: cause found and corrected on 2026-12-24, see [Processor speed](bsp/rg40xxv/README.md#processor-speed). To be confirmed by the user's ear and by the 30-minute test
 - [x] Interface on the console under Armbian, drawn by the GPU
 - [ ] Image with `player`: automatic start (SYS-1), clean shutdown (SYS-3), update over SSH (SYS-5). Automatic start works on the console, the rest is to be tried
 

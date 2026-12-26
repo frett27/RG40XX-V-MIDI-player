@@ -18,8 +18,10 @@ Do not copy a fact from one document into another. Link to the source.
 | Subject | Document |
 | --- | --- |
 | Product, decisions, milestones | [functional.md](../../../functional.md) |
-| Console and system image | [bsp/README.md](../../../bsp/README.md) |
-| Build the image and write the card | [bsp/install.md](../../../bsp/install.md) |
+| Platforms and shared BSP rules | [bsp/README.md](../../../bsp/README.md) |
+| RG40XX V system image | [bsp/rg40xxv/README.md](../../../bsp/rg40xxv/README.md) |
+| Build the RG40XX V image and write the card | [bsp/rg40xxv/install.md](../../../bsp/rg40xxv/install.md) |
+| R36S system image | [bsp/r36s/README.md](../../../bsp/r36s/README.md) |
 | Build and use the applications | [README.md](../../../README.md) |
 | Who does what, current state, git | [AGENTS.md](../../../AGENTS.md) |
 
@@ -32,7 +34,7 @@ An Anbernic RG40XX V starts into `player`: a MIDI box that talks to an instrumen
 | `player/` | MIDI application |
 | `usbdisk/` | USB disk and file manager |
 | `egui-mali/` | Full-screen display, no desktop |
-| `bsp/` | Armbian image, boot, services |
+| `bsp/` | One folder per console, plus `write-card.sh` |
 | `midi/` | Piano library, not in git |
 
 The product system is Armbian on a spare card. Never write the card of the original system.
@@ -84,19 +86,19 @@ See [README.md](../../../README.md#midi-files).
 
 ## Create the image
 
-Follow [bsp/install.md](../../../bsp/install.md). Summary:
+Follow [bsp/rg40xxv/install.md](../../../bsp/rg40xxv/install.md). Summary:
 
-1. Once: fetch Armbian at the commit named in [bsp/README.md](../../../bsp/README.md#base), into `~/.cache/rg40xxv-bsp/armbian-build`.
+1. Once: fetch Armbian at the commit named in [bsp/rg40xxv/README.md](../../../bsp/rg40xxv/README.md#base), into `~/.cache/rg40xxv-bsp/armbian-build`.
 2. Build the image with `player` and `usbdisk`, from the tree you are working in:
 
 ```bash
-bsp/build-player-image.sh ~/.ssh/id_rsa.pub
+bsp/rg40xxv/build-player-image.sh ~/.ssh/id_rsa.pub
 ```
 
 In a worktree, `midi/` may be missing because it is gitignored. Point at the library:
 
 ```bash
-MIDI=/path/to/midi bsp/build-player-image.sh ~/.ssh/id_rsa.pub
+MIDI=/path/to/midi bsp/rg40xxv/build-player-image.sh ~/.ssh/id_rsa.pub
 ```
 
 The image is `~/.cache/rg40xxv-bsp/armbian-build/output/images/*-player_minimal.img`. It has no Wi-Fi password.
@@ -104,7 +106,7 @@ The image is `~/.cache/rg40xxv-bsp/armbian-build/output/images/*-player_minimal.
 3. Copy the image and add Wi-Fi:
 
 ```bash
-bsp/add-wifi.sh <image>.img ~/.cache/rg40xxv-bsp/card.img <network-name>
+bsp/rg40xxv/add-wifi.sh <image>.img ~/.cache/rg40xxv-bsp/card.img <network-name>
 ```
 
 `card.img` contains the password. Do not share it. Delete it after the console has started.
@@ -118,7 +120,7 @@ sudo bsp/write-card.sh ~/.cache/rg40xxv-bsp/card.img /dev/<card>
 
 Never write the card of the original system. Never guess the disk name.
 
-To change the start-up picture: `bsp/make-splash.py`, then rebuild the image. See [bsp/README.md](../../../bsp/README.md#start-up-picture-and-logs).
+To change the start-up picture: `bsp/rg40xxv/make-splash.py`, then rebuild the image. See [bsp/rg40xxv/README.md](../../../bsp/rg40xxv/README.md#start-up-picture-and-logs).
 
 ## Console work
 

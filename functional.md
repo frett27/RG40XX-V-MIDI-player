@@ -5,7 +5,7 @@ Points marked **(to confirm)** are assumptions; they are collected in [Open ques
 
 ## Purpose
 
-Turn an Anbernic RG40XX V handheld into a standalone MIDI box. A USB MIDI device is plugged into the console, which can:
+Turn a handheld into a standalone MIDI box. The first console is the Anbernic RG40XX V. The R36S is a second console. Each console has its own BSP folder: see [bsp/README.md](bsp/README.md). A USB MIDI device is plugged into the console, which can:
 
 - **listen**: receive what the device sends, show it, and play it as sound on the internal speaker;
 - **control**: send notes and commands to the device, from the buttons or from a MIDI file.
@@ -25,6 +25,8 @@ The console starts directly into the application, without a game menu. Holding M
 ```
 
 ## Hardware
+
+The table below is the RG40XX V. The R36S unit is described in [bsp/r36s/README.md](bsp/r36s/README.md).
 
 | Item | Value | Effect on the project |
 | --- | --- | --- |
@@ -229,7 +231,7 @@ To be measured on the console.
 
 ### `bsp/`
 
-The product runs on a dedicated system. Base: **Armbian**, kernel 7.3, from the board `anbernic-rg40xxv-ddr3` with our own LPDDR4 bootloader settings (see [bsp/README.md](bsp/README.md)). This board was added in December 2026 and its author reports tests on a real RG40XX V for USB host, display, audio, joypad and Wi-Fi.
+The product runs on a dedicated system. Each console has its own folder under `bsp/`, see [bsp/README.md](bsp/README.md). The RG40XX V base is **Armbian**, kernel 7.3, from the board `anbernic-rg40xxv-ddr3` with our own LPDDR4 bootloader settings (see [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md)). This board was added in December 2026 and its author reports tests on a real RG40XX V for USB host, display, audio, joypad and Wi-Fi.
 
 | Option | For | Against | Decision |
 | --- | --- | --- | --- |

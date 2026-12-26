@@ -6,6 +6,8 @@
 
 The Anbernic RG40XX V is a small handheld console. With this project it starts directly into a MIDI player, which controls an instrument over USB and plays the sound on its own speaker. No computer, no game menu.
 
+The R36S is a second console for the same player. Each console has its own system folder: [bsp/README.md](bsp/README.md). The RG40XX V install below is unchanged.
+
 ## What it does
 
 - **Plays MIDI files on a real instrument.** Browse by folder, play, pause, and change the tempo from 50 to 150%. Used with a Yamaha Disklavier, a piano that moves its own keys.
@@ -31,7 +33,7 @@ The screens are captures of the application; the console around them is a drawin
 - An Anbernic RG40XX V, and a microSD card for the system. The card of the original system is not changed.
 - A USB-C OTG adapter and a USB MIDI interface, to connect an instrument: see [Compatible MIDI adapters](#compatible-midi-adapters).
 
-To install it, follow [Install](#install). To build the image yourself, follow [bsp/install.md](bsp/install.md).
+To install it, follow [Install](#install). To build the image yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md).
 
 **Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons, songs sent to the instrument and notes received from it work. The main open point is short sound dropouts on the dedicated system, when the speaker is on. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
 
@@ -59,7 +61,7 @@ sha256sum -c SHA256SUMS
 
 To add or remove pieces, hold Menu at power-on: see [Use the console](#use-the-console).
 
-To build the image yourself, follow [bsp/install.md](bsp/install.md).
+To build the image yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md).
 
 ## Use the console
 
@@ -67,9 +69,9 @@ This is for a console with our system. To install it, see [Install](#install).
 
 **Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
 
-**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. The start-up picture reminds you of this. Details of the disk are in [bsp/README.md](bsp/README.md#usb-disk).
+**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. The start-up picture reminds you of this. Details of the disk are in [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#usb-disk).
 
-![Picture shown while the console starts](bsp/splash.png)
+![Picture shown while the console starts](bsp/rg40xxv/splash.png)
 
 1. Unplug the MIDI adapter. The USB-C port cannot talk to the computer and to the adapter at the same time.
 2. On the Help screen, read the steps. L1 or R1 opens Files, to browse or delete pieces on the console.
@@ -101,7 +103,7 @@ The buttons of each screen are listed in [functional.md](functional.md#user-inte
 | A note does not stop | Press Menu |
 | No sound, and `MUTED` on the screen | Normal with an instrument connected: press Select |
 | Text in place of the picture | The application did not start, and the text says why. It tries again every 2 seconds |
-| Anything else | Turn the console off, then on again, and read [the logs](bsp/README.md#start-up-picture-and-logs) of the start before |
+| Anything else | Turn the console off, then on again, and read [the logs](bsp/rg40xxv/README.md#start-up-picture-and-logs) of the start before |
 
 ## Compatible MIDI adapters
 
@@ -132,8 +134,11 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | Document | Content |
 | --- | --- |
 | [functional.md](functional.md) | What the product does, technical choices, milestones, open questions |
-| [bsp/README.md](bsp/README.md) | System for the console: base, rules, steps |
-| [bsp/install.md](bsp/install.md) | Build the system image and write it to a card: what is needed, steps, problems |
+| [bsp/README.md](bsp/README.md) | Platforms, shared card writer, rules |
+| [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md) | System for the RG40XX V: base, rules, steps |
+| [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md) | Build the RG40XX V image and write it to a card |
+| [bsp/r36s/README.md](bsp/r36s/README.md) | System for the R36S |
+| [bsp/r36s/install.md](bsp/r36s/install.md) | Build the R36S image and write it to a spare card |
 | [AGENTS.md](AGENTS.md) | Current state, remaining work, and rules shared by all the chats |
 | [datasheet/](datasheet/) | Component datasheets, listed below |
 
@@ -141,7 +146,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 
 | Folder | Content |
 | --- | --- |
-| `bsp/` | Board support package: bootloader, kernel, system image |
+| `bsp/` | Board support: one folder per console, plus the shared card writer |
 | `player/` | Rust application |
 | `usbdisk/` | USB disk and file manager, started by holding Menu at power-on |
 | `egui-mali/` | Display library for egui on Mali consoles, made to be used in other projects too: see its [README](egui-mali/README.md) |
@@ -162,7 +167,7 @@ cross build --release --target aarch64-unknown-linux-gnu
 
 Result: `player/target/aarch64-unknown-linux-gnu/release/player` and `usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk`. The first build takes a few minutes, because it prepares the Docker image described in `player/Dockerfile`.
 
-The console image that contains it is described in [bsp/README.md](bsp/README.md#image-with-player).
+The console image that contains it is described in [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#image-with-player).
 
 ## Use the application
 
@@ -240,7 +245,7 @@ Not covered by our license:
 | Files | License |
 | --- | --- |
 | `player/fonts/`, `usbdisk/fonts/` | DejaVu fonts, [Bitstream Vera licence](player/fonts/LICENSE) |
-| `bsp/userpatches/customize-image.sh`, `bsp/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
+| `bsp/rg40xxv/userpatches/customize-image.sh`, `bsp/rg40xxv/userpatches/u-boot/` | From Armbian and U-Boot, GPL-2.0 |
 | `datasheet/` | Property of the manufacturers |
 | Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |
 
