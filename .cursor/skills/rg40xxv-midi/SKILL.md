@@ -1,13 +1,14 @@
 ---
 name: rg40xxv-midi
 description: >-
-  Explains the RG40XX V MIDI player project, how to compile player and usbdisk,
-  and how to build and write the console image. Use when working in this
-  repository, compiling the applications, building the Armbian image, writing a
-  microSD card, or answering how the project is organised.
+  Explains the MIDI player project for the RG40XX V and the R36S, how to compile
+  player and usbdisk, and how to build and write each console image. Use when
+  working in this repository, compiling the applications, building an Armbian or
+  Buildroot image, writing a microSD card, or answering how the project is
+  organised.
 ---
 
-# RG40XX V MIDI player
+# MIDI player for the RG40XX V and the R36S
 
 Read [AGENTS.md](../../../AGENTS.md) before changing anything. Several chats share this repository.
 
@@ -22,22 +23,30 @@ Do not copy a fact from one document into another. Link to the source.
 | RG40XX V system image | [bsp/rg40xxv/README.md](../../../bsp/rg40xxv/README.md) |
 | Build the RG40XX V image and write the card | [bsp/rg40xxv/install.md](../../../bsp/rg40xxv/install.md) |
 | R36S system image | [bsp/r36s/README.md](../../../bsp/r36s/README.md) |
+| Build the R36S image and write the card | [bsp/r36s/install.md](../../../bsp/r36s/install.md) |
 | Build and use the applications | [README.md](../../../README.md) |
 | Who does what, current state, git | [AGENTS.md](../../../AGENTS.md) |
 
 ## What the project is
 
-An Anbernic RG40XX V starts into `player`: a MIDI box that talks to an instrument over USB and can play on its own speaker. Hold Menu at power-on to start `usbdisk`, which shows the MIDI library to a computer as a USB disk.
+A handheld starts into `player`: a MIDI box that talks to an instrument over USB and can play on its own speaker. Two consoles are supported. Each has its own system folder. Do not mix their boot files, kernels or services.
+
+| Console | System | Folder |
+| --- | --- | --- |
+| Anbernic RG40XX V | Armbian | `bsp/rg40xxv/` |
+| R36S | Buildroot | `bsp/r36s/` |
+
+On the RG40XX V, hold Menu at power-on to start `usbdisk`, which shows the MIDI library to a computer as a USB disk. The R36S first image does not open that USB disk.
 
 | Folder | Role |
 | --- | --- |
-| `player/` | MIDI application |
+| `player/` | MIDI application, same binary on both consoles |
 | `usbdisk/` | USB disk and file manager |
 | `egui-mali/` | Full-screen display, no desktop |
 | `bsp/` | One folder per console, plus `write-card.sh` |
 | `midi/` | Piano library, not in git |
 
-The product system is Armbian on a spare card. Never write the card of the original system.
+Never write the card of an original system. Never guess the disk name. Keep the caches separate: `~/.cache/rg40xxv-bsp` and `~/.cache/r36s-bsp`.
 
 ## Git
 
@@ -53,7 +62,7 @@ The repository is public. Never commit a password, a key, a machine address or a
 
 ## Compile
 
-Needs Docker, Rust, and `cross` 0.2.5. Laptop builds of `player` also need `libasound2-dev`.
+Needs Docker, Rust, and `cross` 0.2.5. Laptop builds of `player` also need `libasound2-dev`. The same ARM64 binaries run on both consoles.
 
 ```bash
 cd player
@@ -84,7 +93,7 @@ player/select-aria-midi.py <aria-midi-folder> midi
 
 See [README.md](../../../README.md#midi-files).
 
-## Create the image
+## Create the RG40XX V image
 
 Follow [bsp/rg40xxv/install.md](../../../bsp/rg40xxv/install.md). Summary:
 
@@ -118,13 +127,44 @@ lsblk -o NAME,SIZE,LABEL,MODEL,TRAN
 sudo bsp/write-card.sh ~/.cache/rg40xxv-bsp/card.img /dev/<card>
 ```
 
-Never write the card of the original system. Never guess the disk name.
+Put that card in **slot 1**. The other slot does not boot the system.
 
 To change the start-up picture: `bsp/rg40xxv/make-splash.py`, then rebuild the image. See [bsp/rg40xxv/README.md](../../../bsp/rg40xxv/README.md#start-up-picture-and-logs).
 
+## Create the R36S image
+
+Follow [bsp/r36s/install.md](../../../bsp/r36s/install.md). Summary:
+
+1. Build the base image:
+
+```bash
+bsp/r36s/build-image.sh
+```
+
+The result is `~/.cache/r36s-bsp/buildroot-r36s/output/images/sdcard.img`.
+
+2. Add `player`, from the tree you are working in:
+
+```bash
+(cd player && cross build --release --target aarch64-unknown-linux-gnu)
+MIDI=/path/to/midi bsp/r36s/add-player.sh ~/.ssh/id_rsa.pub
+```
+
+The image is `~/.cache/r36s-bsp/r36s-player.img`. It contains the SSH public key, not a password.
+
+3. Write a spare card only after showing `lsblk` to the user and waiting for a yes:
+
+```bash
+lsblk -o NAME,SIZE,LABEL,MODEL,TRAN
+sudo bsp/write-card.sh ~/.cache/r36s-bsp/r36s-player.img /dev/<card>
+```
+
+Do not change the RG40XX V image, card or cache while doing this. Access on this unit is USB Ethernet or serial: see [bsp/r36s/README.md](../../../bsp/r36s/README.md).
+
 ## Console work
 
-- Only one chat tests the console at a time. Check `pidof player usbdisk python3` first.
+- Only one chat tests a console at a time. Check `pidof player usbdisk python3` first.
 - The Disklavier moves its keys. Without agreement, send only all-notes-off or an identity request.
 - `player` and `usbdisk` must create `/run/player-drawn` after the first image.
 - SSH address, keys and Wi-Fi names stay out of git and out of commit messages.
+- Say which console you are working on. A card, an image or a cache of one platform must not be used on the other.
