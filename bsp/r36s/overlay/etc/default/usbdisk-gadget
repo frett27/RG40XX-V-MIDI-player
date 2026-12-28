@@ -1,0 +1,4 @@
+# R36S USB disk. The shared script is usbdisk-gadget.
+MANUFACTURER=R36S
+SERIAL=r36s-midi
+STOP_GADGETS=/sys/kernel/config/usb_gadget/net
