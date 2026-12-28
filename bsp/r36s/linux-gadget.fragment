@@ -1,0 +1,16 @@
+# USB OTG: host for a MIDI adapter, peripheral for a laptop cable.
+# The R36S has no Wi-Fi chip. g_ether is left out so it cannot claim the
+# port at boot and keep the MIDI adapter from being seen.
+CONFIG_USB_DWC2_DUAL_ROLE=y
+CONFIG_USB_GADGET=y
+CONFIG_USB_LIBCOMPOSITE=y
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_ECM=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_F_ECM=y
+CONFIG_USB_F_RNDIS=y
+# USB disk mode: the computer sees the MIDI library as a FAT disk.
+CONFIG_USB_CONFIGFS_MASS_STORAGE=y
+CONFIG_USB_F_MASS_STORAGE=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_UTF8=y

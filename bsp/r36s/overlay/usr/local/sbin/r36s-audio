@@ -1,0 +1,25 @@
+#!/bin/sh
+# Speaker and headphone path on the R36S.
+# At power-on, Master is 0 and Playback Mux is HP, so the speaker is silent.
+# Headphones Jack is on while a plug is in the jack.
+
+set_path() {
+	if amixer -c 0 cget iface=CARD,name='Headphones Jack' | grep -q 'values=on'; then
+		amixer -q -c 0 sset 'Playback Mux' HP
+	else
+		amixer -q -c 0 sset 'Playback Mux' SPK
+	fi
+}
+
+amixer -q -c 0 sset Master 200
+set_path
+
+last=
+while true; do
+	now=$(amixer -c 0 cget iface=CARD,name='Headphones Jack' | sed -n 's/^[[:space:]]*: values=//p')
+	if [ "$now" != "$last" ]; then
+		set_path
+		last=$now
+	fi
+	sleep 1
+done

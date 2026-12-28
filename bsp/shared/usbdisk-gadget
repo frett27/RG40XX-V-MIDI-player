@@ -1,0 +1,92 @@
+#!/bin/sh
+# Show /var/lib/player/midi.img to a computer as a USB disk.
+# Platform names and extra gadgets live in /etc/default/usbdisk-gadget.
+#   usbdisk-gadget start|stop
+set -eu
+
+GADGET=/sys/kernel/config/usb_gadget/midi
+IMAGE=/var/lib/player/midi.img
+MANUFACTURER=MIDI
+SERIAL=midi
+MODE_FILE=
+STOP_GADGETS=
+
+[ -r /etc/default/usbdisk-gadget ] && . /etc/default/usbdisk-gadget
+
+udc() {
+	ls /sys/class/udc | head -n 1
+}
+
+stop_one() {
+	gadget=$1
+	[ -d "$gadget" ] || return 0
+	echo "" > "$gadget/UDC" 2>/dev/null || true
+	rm -f "$gadget/configs/c.1/mass_storage.0" \
+		"$gadget/configs/c.1/rndis.usb0" \
+		"$gadget/configs/c.1/ecm.usb0"
+	rmdir "$gadget/configs/c.1/strings/0x409" 2>/dev/null || true
+	rmdir "$gadget/configs/c.1" 2>/dev/null || true
+	rmdir "$gadget/functions/mass_storage.0" 2>/dev/null || true
+	rmdir "$gadget/functions/rndis.usb0" 2>/dev/null || true
+	rmdir "$gadget/functions/ecm.usb0" 2>/dev/null || true
+	rmdir "$gadget/strings/0x409" 2>/dev/null || true
+	rmdir "$gadget" 2>/dev/null || true
+}
+
+stop() {
+	stop_one "$GADGET"
+}
+
+start() {
+	[ -f "$IMAGE" ] || {
+		echo "Missing $IMAGE" >&2
+		exit 1
+	}
+	modprobe libcomposite
+	modprobe usb_f_mass_storage
+	mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+	# Dual-role ports start as host. USB disk needs the laptop as host.
+	for role in /sys/class/usb_role/*/role; do
+		[ -w "$role" ] && echo peripheral > "$role" || true
+	done
+	if [ -e /sys/bus/gadget/drivers/g_ether/gadget.0 ]; then
+		echo gadget.0 > /sys/bus/gadget/drivers/g_ether/unbind
+	fi
+	i=0
+	while [ -z "$(udc)" ] && [ "$i" -lt 50 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	for extra in $STOP_GADGETS; do
+		stop_one "$extra"
+	done
+	stop
+	mkdir -p "$GADGET/strings/0x409" "$GADGET/configs/c.1/strings/0x409" \
+		"$GADGET/functions/mass_storage.0/lun.0"
+	echo 0x1d6b > "$GADGET/idVendor"
+	echo 0x0104 > "$GADGET/idProduct"
+	echo "$MANUFACTURER" > "$GADGET/strings/0x409/manufacturer"
+	echo "MIDI disk" > "$GADGET/strings/0x409/product"
+	echo "$SERIAL" > "$GADGET/strings/0x409/serialnumber"
+	echo "Mass storage" > "$GADGET/configs/c.1/strings/0x409/configuration"
+	echo 500 > "$GADGET/configs/c.1/MaxPower"
+	echo 0 > "$GADGET/functions/mass_storage.0/lun.0/removable"
+	echo "$IMAGE" > "$GADGET/functions/mass_storage.0/lun.0/file"
+	ln -s "$GADGET/functions/mass_storage.0" "$GADGET/configs/c.1/mass_storage.0"
+	[ -n "$MODE_FILE" ] && [ -w "$MODE_FILE" ] && echo peripheral > "$MODE_FILE" || true
+	UDC=$(udc)
+	[ -n "$UDC" ] || {
+		echo "No USB device controller" >&2
+		exit 1
+	}
+	echo "$UDC" > "$GADGET/UDC"
+}
+
+case "${1:-}" in
+start) start ;;
+stop) stop ;;
+*)
+	echo "Usage: usbdisk-gadget start|stop" >&2
+	exit 1
+	;;
+esac

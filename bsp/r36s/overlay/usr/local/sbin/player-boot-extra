@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mixer of the R36S, started with player.
+/usr/local/sbin/r36s-audio &

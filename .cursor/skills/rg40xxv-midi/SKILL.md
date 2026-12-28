@@ -25,6 +25,7 @@ Do not copy a fact from one document into another. Link to the source.
 | R36S system image | [bsp/r36s/README.md](../../../bsp/r36s/README.md) |
 | Build the R36S image and write the card | [bsp/r36s/install.md](../../../bsp/r36s/install.md) |
 | Build and use the applications | [README.md](../../../README.md) |
+| Publish both console images | [bsp/README.md](../../../bsp/README.md#release) |
 | Who does what, current state, git | [AGENTS.md](../../../AGENTS.md) |
 
 ## What the project is
@@ -36,14 +37,14 @@ A handheld starts into `player`: a MIDI box that talks to an instrument over USB
 | Anbernic RG40XX V | Armbian | `bsp/rg40xxv/` |
 | R36S | Buildroot | `bsp/r36s/` |
 
-On the RG40XX V, hold Menu at power-on to start `usbdisk`, which shows the MIDI library to a computer as a USB disk. The R36S first image does not open that USB disk.
+On both consoles, hold Menu at power-on to start `usbdisk`, which shows the MIDI library to a computer as a USB disk.
 
 | Folder | Role |
 | --- | --- |
 | `player/` | MIDI application, same binary on both consoles |
 | `usbdisk/` | USB disk and file manager |
 | `egui-mali/` | Full-screen display, no desktop |
-| `bsp/` | One folder per console, plus `write-card.sh` |
+| `bsp/` | One folder per console, shared scripts in `bsp/shared/`, plus `write-card.sh` |
 | `midi/` | Piano library, not in git |
 
 Never write the card of an original system. Never guess the disk name. Keep the caches separate: `~/.cache/rg40xxv-bsp` and `~/.cache/r36s-bsp`.
@@ -147,6 +148,7 @@ The result is `~/.cache/r36s-bsp/buildroot-r36s/output/images/sdcard.img`.
 
 ```bash
 (cd player && cross build --release --target aarch64-unknown-linux-gnu)
+(cd usbdisk && cross build --release --target aarch64-unknown-linux-gnu)
 MIDI=/path/to/midi bsp/r36s/add-player.sh ~/.ssh/id_rsa.pub
 ```
 
@@ -159,7 +161,7 @@ lsblk -o NAME,SIZE,LABEL,MODEL,TRAN
 sudo bsp/write-card.sh ~/.cache/r36s-bsp/r36s-player.img /dev/<card>
 ```
 
-Do not change the RG40XX V image, card or cache while doing this. Access on this unit is USB Ethernet or serial: see [bsp/r36s/README.md](../../../bsp/r36s/README.md).
+Do not change the RG40XX V image, card or cache while doing this. SSH on this unit is the USB cable: see [bsp/r36s/README.md](../../../bsp/r36s/README.md#ssh-over-the-usb-cable).
 
 ## Console work
 

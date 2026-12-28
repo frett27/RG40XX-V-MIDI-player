@@ -14,6 +14,14 @@ A new console gets its own folder, with its own `README.md` and `install.md`. Do
 | File | Role |
 | --- | --- |
 | [write-card.sh](write-card.sh) | Write an image to a spare card, after `lsblk` and a yes |
+| [make-release.sh](make-release.sh) | Build both console images, compress them, and write `SHA256SUMS` |
+| [shared/](shared/) | Scripts and the start-up picture both consoles install |
+
+## Release
+
+`make-release.sh` builds the RG40XX V image and the R36S image, then writes `rg40xxv-player.img.xz`, `r36s-player.img.xz` and `SHA256SUMS` in `~/.cache/midi-player-release`. It needs the piano library, Docker, and `cross`. It does not write a card and does not create the GitHub release.
+
+The GitHub workflow checks and builds `player` and `usbdisk`. The two system images are too large for a GitHub-hosted runner.
 
 ## Rules
 

@@ -1,0 +1,33 @@
+# Published images are built by bsp/make-release.sh on a machine that has
+# the Armbian and Buildroot caches, Docker, and the piano library.
+# GitHub-hosted runners do not have the disk for those two system builds.
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the applications
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y docker.io gcc-aarch64-linux-gnu libasound2-dev
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          . "$HOME/.cargo/env"
+          cargo install cross --version 0.2.5 --locked
+          rustup target add aarch64-unknown-linux-gnu
+          (cd player && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+          (cd usbdisk && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+          (cd player && cross build --release --target aarch64-unknown-linux-gnu)
+          (cd usbdisk && cross build --release --target aarch64-unknown-linux-gnu)
+      - name: Console images
+        run: |
+          echo "The RG40XX V and R36S images are built with bsp/make-release.sh"
+          echo "on a machine that has the caches and midi/. See bsp/README.md."
+          echo "This workflow checks the applications. It does not upload the images."

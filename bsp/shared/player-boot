@@ -1,0 +1,41 @@
+#!/bin/sh
+# Start usbdisk if Menu is held, otherwise player.
+# Platform extras, such as the R36S mixer, live in player-boot-extra.
+set -eu
+
+menu_held() {
+	if [ -x /usr/local/sbin/menu-held ]; then
+		/usr/local/sbin/menu-held
+		return
+	fi
+	# RG40XX V fallback when the helper was not built into the image.
+	python3 - <<'PY'
+import array, fcntl, os, sys
+BTN_MODE = 0x13C
+path = "/dev/input/by-path/platform-rocknix-singleadc-joypad-event-joystick"
+if not os.path.exists(path):
+    sys.exit(1)
+fd = os.open(path, os.O_RDONLY)
+try:
+    length = (BTN_MODE // 8) + 1
+    buf = array.array("B", [0] * length)
+    fcntl.ioctl(fd, 2 << 30 | length << 16 | ord("E") << 8 | 0x18, buf)
+    sys.exit(0 if buf[BTN_MODE // 8] & (1 << (BTN_MODE % 8)) else 1)
+finally:
+    os.close(fd)
+PY
+}
+
+mkdir -p /var/lib/player/midi /var/log
+if menu_held; then
+	echo "Menu held: USB disk"
+	touch /run/usbdisk
+	/usr/local/sbin/player-midi-volume export
+	exec /usr/local/bin/usbdisk --files /var/lib/player/midi
+fi
+
+/usr/local/sbin/player-midi-volume mount
+[ -x /usr/local/sbin/player-boot-extra ] && /usr/local/sbin/player-boot-extra
+exec /usr/local/bin/player gui --audio plughw:0 \
+	--files /var/lib/player/midi \
+	--soundfont /usr/share/sounds/sf2/FluidR3_GM.sf2

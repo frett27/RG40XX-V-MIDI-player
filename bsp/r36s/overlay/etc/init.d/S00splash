@@ -1,0 +1,15 @@
+#!/bin/sh
+# Show the same start-up picture as the RG40XX V. Kernel messages stay on
+# the serial port, so the picture remains until player or usbdisk draws.
+
+case "$1" in
+start)
+	i=0
+	while [ ! -e /dev/fb0 ] && [ "$i" -lt 50 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	[ -e /dev/fb0 ] && [ -f /usr/local/share/player/splash.raw ] || exit 0
+	cat /usr/local/share/player/splash.raw > /dev/fb0
+	;;
+esac

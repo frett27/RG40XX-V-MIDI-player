@@ -185,6 +185,24 @@ impl App {
             return false;
         }
         let link = volume::link();
+        if !volume::waits_for_vbus() {
+            let attached = volume::computer_attached();
+            if attached == (self.last_link == Link::Connected) && link == self.last_link {
+                return false;
+            }
+            self.last_link = if attached {
+                Link::Connected
+            } else {
+                Link::Waiting
+            };
+            if attached {
+                let _ = volume::release_local();
+            } else if let Err(error) = volume::remount_local() {
+                self.error = Some(error.to_string());
+            }
+            self.reload();
+            return true;
+        }
         if link == self.last_link {
             return false;
         }

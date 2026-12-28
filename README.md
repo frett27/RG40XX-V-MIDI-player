@@ -1,12 +1,12 @@
-# RG40XX V MIDI player
+# MIDI player for the RG40XX V and the R36S
 
 **Turn a pocket game console into a MIDI box: plug in a piano, choose a piece, and watch the keys play.**
 
 ![Three views of the application on the RG40XX V: notes from the buttons, a song playing, the library](images/console.png)
 
-The Anbernic RG40XX V is a small handheld console. With this project it starts directly into a MIDI player, which controls an instrument over USB and plays the sound on its own speaker. No computer, no game menu.
+Two handheld consoles run the same player: the Anbernic RG40XX V and the R36S. Each starts directly into the MIDI player, which controls an instrument over USB and plays the sound on its own speaker. No computer, no game menu.
 
-The R36S is a second console for the same player. Each console has its own system folder: [bsp/README.md](bsp/README.md). The RG40XX V install below is unchanged.
+Each console has its own system image. Do not write one console's image to the other. The platform folders are listed in [bsp/README.md](bsp/README.md).
 
 ## What it does
 
@@ -30,21 +30,21 @@ The screens are captures of the application; the console around them is a drawin
 
 ## What you need
 
-- An Anbernic RG40XX V, and a microSD card for the system. The card of the original system is not changed.
-- A USB-C OTG adapter and a USB MIDI interface, to connect an instrument: see [Compatible MIDI adapters](#compatible-midi-adapters).
+- An Anbernic RG40XX V or an R36S, and a spare microSD card for the system. The card of the original system is not changed.
+- A USB MIDI interface, to connect an instrument: see [Compatible MIDI adapters](#compatible-midi-adapters). The RG40XX V also needs a USB-C OTG adapter. On the R36S the adapter goes in the port marked **OTG**: see [bsp/r36s/README.md](bsp/r36s/README.md#the-otg-port).
 
-To install it, follow [Install](#install). To build the image yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md).
+To install from a release, follow [Install](#install). To build an image yourself, follow the install document of that console: [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md) or [bsp/r36s/install.md](bsp/r36s/install.md).
 
-**Status:** in development. On the console, the dedicated system starts the application at power-on; sound, buttons, songs sent to the instrument and notes received from it work. The main open point is short sound dropouts on the dedicated system, when the speaker is on. Details are in [AGENTS.md](AGENTS.md#left-for-the-first-usable-version).
+**Status:** in development. On both consoles, the dedicated system starts the application at power-on. On the RG40XX V, sound, buttons, songs sent to the instrument and notes received from it work; the main open point is short sound dropouts when the speaker is on. On the R36S, the MIDI adapter on the OTG port was confirmed on 2026-12-27. Details are in [AGENTS.md](AGENTS.md) and in the platform folders.
 
 ## Install
 
-Download, write the card, play. No Wi-Fi is needed.
+Download, write the card, play. No Wi-Fi is needed. Use the image of **your** console. The RG40XX V image does not start on the R36S, and the R36S image does not start on the RG40XX V.
 
 1. Download these files from the [latest release](https://github.com/frett27/RG40XX-V-MIDI-player/releases/latest):
-   - `rg40xxv-player.img.xz`
+   - `rg40xxv-player.img.xz` for the RG40XX V, or `r36s-player.img.xz` for the R36S
    - `SHA256SUMS`
-2. Check the download. The two checksums must match:
+2. Check the download. The checksums must match:
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -53,27 +53,27 @@ sha256sum -c SHA256SUMS
 3. Write a spare microSD card, **not the card of the original system**. The card is erased. Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/), the tool of the Raspberry Pi Foundation. It runs on Windows, macOS and Linux, and it can write the `.img.xz` file as it is.
    1. Install Imager, then open it.
    2. If it asks for a device, choose **No filtering**, or any Raspberry Pi: this console is not a Raspberry Pi.
-   3. In the OS list, choose **Use custom**, then `rg40xxv-player.img.xz`.
+   3. In the OS list, choose **Use custom**, then the `.img.xz` of your console.
    4. Choose the spare card. Check its size: a card reader can show several disks.
    5. If Imager asks to customise the image, skip that. Those questions are for Raspberry Pi OS.
    6. Write, and wait until Imager says the card is written and checked.
 4. Put the card in slot 1 and turn the console on. The first start takes longer. After the start-up picture, the player appears.
 
-To add or remove pieces, hold Menu at power-on: see [Use the console](#use-the-console).
+To add or remove pieces, hold Menu at power-on: see [Use the console](#use-the-console). On the R36S that key is marked FN.
 
-To build the image yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md).
+To build the images yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md) or [bsp/r36s/install.md](bsp/r36s/install.md). The release files are produced by [bsp/make-release.sh](bsp/make-release.sh).
 
 ## Use the console
 
 This is for a console with our system. To install it, see [Install](#install).
 
-**Turn on.** The screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later.
+**Turn on.** On the RG40XX V, the screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later. The R36S also shows the start-up picture, then `player`.
 
-**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. The start-up picture reminds you of this. Details of the disk are in [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#usb-disk).
+**Add or remove MIDI files.** Hold Menu from power-on until the USB disk screen appears. On the R36S that key is marked FN. The start-up picture reminds you of this. Details of the disk are in [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#usb-disk) and [bsp/r36s/README.md](bsp/r36s/README.md#the-otg-port).
 
 ![Picture shown while the console starts](bsp/rg40xxv/splash.png)
 
-1. Unplug the MIDI adapter. The USB-C port cannot talk to the computer and to the adapter at the same time.
+1. Unplug the MIDI adapter. The USB data port cannot talk to the computer and to the adapter at the same time. On the R36S that port is **OTG**, not **DC**.
 2. On the Help screen, read the steps. L1 or R1 opens Files, to browse or delete pieces on the console.
 3. Plug a data USB cable from the console to the computer. The Help screen then shows `Computer`.
 4. The computer sees a disk named MIDI. Copy `.mid` files into the composer folders, as on the Files screen.
@@ -92,7 +92,7 @@ While the computer uses the disk, Files on the console asks you to eject it firs
 
 **Connect an instrument.** Plug in the adapter, before or after the start. The speaker then turns off, because the instrument makes its own sound, and the screen shows `MUTED`. Press Select to hear both. The speaker comes back when the adapter is unplugged.
 
-**Turn off.** Press the power button briefly. Holding it cuts the power, without a clean shutdown.
+**Turn off.** On the RG40XX V, press the power button briefly. Holding it cuts the power, without a clean shutdown.
 
 The buttons of each screen are listed in [functional.md](functional.md#user-interface).
 
@@ -100,10 +100,10 @@ The buttons of each screen are listed in [functional.md](functional.md#user-inte
 
 | What you see | What to do |
 | --- | --- |
-| A note does not stop | Press Menu |
+| A note does not stop | Press Menu, or FN on the R36S |
 | No sound, and `MUTED` on the screen | Normal with an instrument connected: press Select |
 | Text in place of the picture | The application did not start, and the text says why. It tries again every 2 seconds |
-| Anything else | Turn the console off, then on again, and read [the logs](bsp/rg40xxv/README.md#start-up-picture-and-logs) of the start before |
+| Anything else | Turn the console off, then on again. On the RG40XX V, read [the logs](bsp/rg40xxv/README.md#start-up-picture-and-logs) of the start before. On the R36S, see [bsp/r36s/README.md](bsp/r36s/README.md) |
 
 ## Compatible MIDI adapters
 
@@ -167,7 +167,7 @@ cross build --release --target aarch64-unknown-linux-gnu
 
 Result: `player/target/aarch64-unknown-linux-gnu/release/player` and `usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk`. The first build takes a few minutes, because it prepares the Docker image described in `player/Dockerfile`.
 
-The console image that contains it is described in [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#image-with-player).
+The same ARM64 binaries go into both console images: [bsp/rg40xxv/README.md](bsp/rg40xxv/README.md#image-with-player) and [bsp/r36s/README.md](bsp/r36s/README.md#image-with-player).
 
 ## Use the application
 
@@ -222,7 +222,7 @@ player/select-aria-midi.py ~/Téléchargements/aria-midi-v1-ext midi
 
 | File | Component | Source |
 | --- | --- | --- |
-| `Allwinner_H700_Brief.pdf` | SoC of the console, 4-page overview | [whycan.com](http://whycan.com/files/members/8955/H700.pdf) |
+| `Allwinner_H700_Brief.pdf` | SoC of the RG40XX V, 4-page overview | [whycan.com](http://whycan.com/files/members/8955/H700.pdf) |
 | `Allwinner_H616_Datasheet_V1.0.pdf` | Closely related SoC: pins, electrical data | [whycan.com](https://whycan.com/files/members/3907/H616_Datasheet_V1.0.pdf) |
 | `Allwinner_H616_User_Manual_V1.0.pdf` | Closely related SoC: registers | [scs.stanford.edu](https://www.scs.stanford.edu/~zyedidia/docs/allwinner/h616.pdf) |
 | `X-Powers_AXP717_Datasheet_V1.2.pdf` | Power and battery management | [whycan.com](https://whycan.com/files/members/3946/AXP717_Datasheet_V1.2_en.pdf) |
@@ -230,7 +230,7 @@ player/select-aria-midi.py ~/Téléchargements/aria-midi-v1-ext midi
 
 No full H700 datasheet was found. The Linux kernel supports the H700 as a variant of the H616, so the H616 documents are the reference; check pins against the console's device tree.
 
-Not collected yet: the screen panel, the RTL8821CS Wi-Fi/Bluetooth module, and the manual of the [DOREMiDi MTU-10](https://www.doremidi.cn/h-pd-18.html) MIDI adapter.
+Not collected yet: the screen panel, the RTL8821CS Wi-Fi/Bluetooth module, the R36S SoC and power documents, and the manual of the [DOREMiDi MTU-10](https://www.doremidi.cn/h-pd-18.html) MIDI adapter.
 
 These files belong to their manufacturers. Check their terms before publishing this repository.
 
@@ -249,4 +249,4 @@ Not covered by our license:
 | `datasheet/` | Property of the manufacturers |
 | Music in `midi/`, not in git | CC BY-NC-SA 4.0, see [MIDI files](#midi-files) |
 
-The system image also contains Linux and Debian packages, each under its own licence, and possibly the music above, which excludes commercial use.
+The RG40XX V image also contains Linux and Debian packages, each under its own licence. The R36S image contains Linux and Buildroot packages, each under its own licence. Either image may also contain the music above, which excludes commercial use.

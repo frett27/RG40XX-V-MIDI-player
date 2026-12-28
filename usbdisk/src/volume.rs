@@ -30,6 +30,16 @@ pub fn link() -> Link {
     }
 }
 
+/// The RG40XX V reports VBUS through the AXP USB supply. The R36S does not, so
+/// the gadget is bound at once and the UDC state shows the computer.
+pub fn waits_for_vbus() -> bool {
+    Path::new("/sys/class/power_supply/axp20x-usb").exists()
+}
+
+pub fn computer_attached() -> bool {
+    udc_configured()
+}
+
 /// The computer is supplying VBUS. This is visible even before the gadget is
 /// bound, unlike the UDC state.
 fn cable_online() -> bool {
@@ -105,7 +115,11 @@ pub fn start_gadget() -> io::Result<()> {
 pub fn reboot() -> io::Result<()> {
     let _ = stop_gadget();
     let _ = remount_local();
-    run("/bin/systemctl", &["reboot"])
+    if Path::new("/bin/systemctl").exists() {
+        run("/bin/systemctl", &["reboot"])
+    } else {
+        run("/sbin/reboot", &[])
+    }
 }
 
 fn run(program: &str, args: &[&str]) -> io::Result<()> {
