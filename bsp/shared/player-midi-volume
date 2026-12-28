@@ -14,14 +14,26 @@ mounted() {
 	mountpoint -q "$MOUNT"
 }
 
+avail_mb() {
+	if df -BM --output=avail /var/lib/player >/dev/null 2>&1; then
+		df -BM --output=avail /var/lib/player | tail -n 1 | tr -dc '0-9'
+	else
+		df -m /var/lib/player | awk 'NR==2 { print $4 }'
+	fi
+}
+
 ensure_image() {
 	mkdir -p /var/lib/player
 	if [ -f "$IMAGE" ]; then
 		mkdir -p "$MOUNT"
 		return 0
 	fi
+	command -v mkfs.vfat >/dev/null || {
+		echo "Missing $IMAGE" >&2
+		exit 1
+	}
 
-	avail=$(df -BM --output=avail /var/lib/player | tail -n 1 | tr -dc '0-9')
+	avail=$(avail_mb)
 	size=$((avail - RESERVE_MB))
 	[ "$size" -ge "$MIN_MB" ] || size=$MIN_MB
 	truncate -s "${size}M" "$IMAGE"
@@ -44,7 +56,8 @@ do_mount() {
 	ensure_image
 	mounted && return 0
 	/usr/local/sbin/usbdisk-gadget stop
-	mount -o loop,utf8,flush "$IMAGE" "$MOUNT"
+	mount -o loop,utf8,flush "$IMAGE" "$MOUNT" 2>/dev/null ||
+		mount -o loop,flush "$IMAGE" "$MOUNT"
 }
 
 do_unmount() {

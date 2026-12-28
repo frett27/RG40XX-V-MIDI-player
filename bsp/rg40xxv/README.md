@@ -92,7 +92,7 @@ The console also has an HDMI output. If the interface goes to the wrong screen, 
 
 ## USB disk
 
-Hold Menu from power-on until the screen of `usbdisk` appears. `player-boot` reads the joypad, then starts `usbdisk` or `player`. The MIDI library lives in `/var/lib/player/midi.img`, a FAT image. `player-midi-volume` creates it on the first start, copies the existing library into it, and mounts it on `/var/lib/player/midi`. In USB disk mode the image is unmounted and given to the USB gadget.
+Hold Menu from power-on until the screen of `usbdisk` appears. The shared scripts in [../shared/](../shared/) start `usbdisk` or `player`, mount the MIDI FAT image, and open the USB gadget. Platform names for that gadget are in `/etc/default/usbdisk-gadget`. The MIDI library lives in `/var/lib/player/midi.img`. `player-midi-volume` creates it on the first start, copies the existing library into it, and mounts it on `/var/lib/player/midi`. In USB disk mode the image is unmounted and given to the USB gadget.
 
 The USB-C port is OTG. In this mode the console is a USB device: the computer is the host. The controller name on this kernel is `musb-hdrc.5.auto`. The gadget uses configfs, `libcomposite` and `usb_f_mass_storage`. Tried on 2026-12-24: the computer saw a disk labelled MIDI, and a file written there was kept. The MIDI adapter cannot be plugged in at the same time.
 

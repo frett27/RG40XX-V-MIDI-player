@@ -14,6 +14,7 @@ MIDI=${MIDI:-../../midi}
 PLAYER=../../player/target/aarch64-unknown-linux-gnu/release/player
 USBDISK=../../usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk
 PAYLOAD=userpatches/overlay/payload
+SHARED=../shared
 
 (cd ../../player && cross build --release --target aarch64-unknown-linux-gnu)
 (cd ../../usbdisk && cross build --release --target aarch64-unknown-linux-gnu)
@@ -26,6 +27,10 @@ rm -rf "$PAYLOAD"
 mkdir -p "$PAYLOAD"
 cp "$PLAYER" "$PAYLOAD/player"
 cp "$USBDISK" "$PAYLOAD/usbdisk"
+cp "$SHARED/player-boot" "$PAYLOAD/player-boot"
+cp "$SHARED/player-midi-volume" "$PAYLOAD/player-midi-volume"
+cp "$SHARED/usbdisk-gadget" "$PAYLOAD/usbdisk-gadget"
+"$SHARED/compile-menu-held.sh" "$PAYLOAD/menu-held"
 cp -r "$MIDI" "$PAYLOAD/midi"
 cp "$KEY" "$PAYLOAD/authorized_keys"
 
