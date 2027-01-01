@@ -10,7 +10,7 @@ use egui::{
     FontId, Painter, Pos2, Rect, Stroke, StrokeKind,
 };
 
-use crate::app::{pad_key, Screen, Setting, View, PADS};
+use crate::app::{pad_key, PowerOff, Screen, Setting, View, PADS};
 use crate::message::note_name;
 use crate::sound;
 
@@ -67,6 +67,9 @@ pub fn set_fonts(context: &Context) {
 /// `gpu` is the line that names what draws.
 pub fn draw(painter: &Painter, view: &View, gpu: &str) {
     painter.rect_filled(area(0.0, 0.0, WIDTH, HEIGHT), 0, BACKGROUND);
+    if let Some(power_off) = view.power_off {
+        return draw_power_off(painter, power_off);
+    }
     draw_header(painter, view);
     match view.screen {
         Screen::Devices => draw_devices(painter, view, gpu),
@@ -76,6 +79,32 @@ pub fn draw(painter: &Painter, view: &View, gpu: &str) {
         Screen::Settings => draw_settings(painter, view),
     }
     draw_footer(painter, view);
+}
+
+/// Alone on the screen: no button has its usual effect.
+fn draw_power_off(painter: &Painter, power_off: PowerOff) {
+    let title = match power_off {
+        PowerOff::In(seconds) => format!("Turning off in {seconds} s"),
+        PowerOff::Now => "Turning off".into(),
+    };
+    let center = pos2(WIDTH / 2.0, 200.0);
+    let style = bold(34.0, WARNING);
+    write(painter, center, Align2::CENTER_CENTER, &title, style);
+    if power_off == PowerOff::Now {
+        return;
+    }
+    let lines = [
+        (256.0, "Press any button to stay on", regular(20.0, TEXT)),
+        (
+            300.0,
+            "Nothing was pressed or played for a while. See Settings to disable this.",
+            regular(14.0, DIM),
+        ),
+    ];
+    for (y, text, style) in lines {
+        let center = pos2(WIDTH / 2.0, y);
+        write(painter, center, Align2::CENTER_CENTER, text, style);
+    }
 }
 
 fn draw_header(painter: &Painter, view: &View) {
@@ -247,12 +276,17 @@ fn draw_settings(painter: &Painter, view: &View) {
         (
             Setting::Channel,
             "Channel of the note buttons",
-            view.channel + 1,
+            (view.channel + 1).to_string(),
         ),
         (
             Setting::Velocity,
             "Velocity of the note buttons",
-            view.velocity,
+            view.velocity.to_string(),
+        ),
+        (
+            Setting::AutoOff,
+            "Turn off after 5 minutes without use",
+            if view.auto_off { "On" } else { "Off" }.to_string(),
         ),
     ];
     for (index, (setting, name, value)) in rows.into_iter().enumerate() {
@@ -261,7 +295,7 @@ fn draw_settings(painter: &Painter, view: &View) {
         let style = regular(17.0, TEXT);
         write(painter, row.left_center(), Align2::LEFT_CENTER, name, style);
         let style = bold(20.0, if is_active { ACCENT } else { TEXT });
-        let (right, value) = (row.right_center(), value.to_string());
+        let right = row.right_center();
         write(painter, right, Align2::RIGHT_CENTER, &value, style);
     }
 }
@@ -663,6 +697,21 @@ mod tests {
                     assert!(is_apart, "{screen:?}: {text} over {name}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_power_off_warning_is_alone_on_the_screen() {
+        let (sound, _) = mpsc::channel();
+        let (events, _) = mpsc::channel();
+        let mut view = App::new(sound, events, "/nonexistent".into()).view();
+        view.power_off = Some(PowerOff::In(30));
+        let texts = texts(&view);
+        assert_eq!(texts.len(), 3);
+        assert_eq!(texts[0].1, "Turning off in 30 s");
+        for (place, text) in texts {
+            let is_inside = area(0.0, 0.0, WIDTH, HEIGHT).contains_rect(place);
+            assert!(is_inside, "{text} at {place}");
         }
     }
 

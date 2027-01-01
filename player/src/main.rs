@@ -3,6 +3,7 @@
 mod app;
 mod battery;
 mod buttons;
+mod console;
 mod files;
 mod gui;
 mod message;

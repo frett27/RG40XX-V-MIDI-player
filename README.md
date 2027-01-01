@@ -94,6 +94,8 @@ While the computer uses the disk, Files on the console asks you to eject it firs
 
 **Turn off.** On the RG40XX V, press the power button briefly. Holding it cuts the power, without a clean shutdown.
 
+Both consoles also turn themselves off after 5 minutes without a button, a song or a note from the instrument. A warning shows for the last 30 seconds: press any button to stay on. To disable this, open Settings and set **Turn off after 5 minutes without use** to Off. The console remembers it.
+
 The buttons of each screen are listed in [functional.md](functional.md#user-interface).
 
 ### If something goes wrong

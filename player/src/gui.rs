@@ -15,6 +15,7 @@ use signal_hook::iterator::Signals;
 
 use crate::app::{App, Event, View};
 use crate::buttons;
+use crate::console::Console;
 use crate::screens;
 use crate::sound;
 
@@ -111,7 +112,10 @@ impl Gui {
             }
         });
 
-        let app = App::new(commands, events.clone(), options.files);
+        let mut app = App::new(commands, events.clone(), options.files);
+        if let Some(console) = Console::find() {
+            app = app.on_console(console);
+        }
         let latest = Arc::new(Mutex::new(None));
         let to_draw = latest.clone();
         let context = context.clone();
