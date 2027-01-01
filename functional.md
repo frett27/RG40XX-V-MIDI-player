@@ -26,7 +26,7 @@ The console starts directly into the application, without a game menu. Holding M
 
 ## Hardware
 
-The table below is the RG40XX V. The R36S unit is described in [bsp/r36s/README.md](bsp/r36s/README.md).
+The table below is the RG40XX V. The R36S unit is described in [bsp/r36s/README.md](bsp/r36s/README.md). On the R36S, normal use keeps the OTG port as the host for the MIDI adapter. A developer mode may take that port for SSH with a laptop: [bsp/r36s/README.md](bsp/r36s/README.md#the-otg-port).
 
 | Item | Value | Effect on the project |
 | --- | --- | --- |

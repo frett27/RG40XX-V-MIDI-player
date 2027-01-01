@@ -1,0 +1,4 @@
+# RG40XX V USB disk. The shared script is usbdisk-gadget.
+MANUFACTURER="RG40XX V"
+SERIAL=rg40xxv-midi
+MODE_FILE=/sys/devices/platform/soc/5100000.usb/musb-hdrc.5.auto/mode

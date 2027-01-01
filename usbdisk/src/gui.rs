@@ -54,7 +54,7 @@ impl Gui {
         screens::set_fonts(context);
         let console = volume::on_console();
         if console {
-            if volume::link() == volume::Link::Connected {
+            if !volume::waits_for_vbus() || volume::link() == volume::Link::Connected {
                 volume::prepare_console()?;
             } else {
                 // Keep the disk mounted for the Files screen until a cable

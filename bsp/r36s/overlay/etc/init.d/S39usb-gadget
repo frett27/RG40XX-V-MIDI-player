@@ -1,0 +1,69 @@
+#!/bin/sh
+# USB Ethernet gadget, started only when the OTG port is a peripheral.
+# A MIDI adapter needs host mode, so this stays off until a laptop cable
+# makes the controller a device. USB disk mode uses the same port.
+
+GADGET=/sys/kernel/config/usb_gadget/net
+
+udc() {
+	ls /sys/class/udc 2>/dev/null | head -n 1
+}
+
+bring_up() {
+	[ -d /sys/class/net/usb0 ] || return 1
+	ifconfig usb0 10.42.0.1 netmask 255.255.255.0 up
+}
+
+stop_gadget() {
+	[ -d "$GADGET" ] || return 0
+	echo "" > "$GADGET/UDC" 2>/dev/null || true
+	rm -f "$GADGET/configs/c.1/rndis.usb0"
+	rmdir "$GADGET/configs/c.1/strings/0x409" 2>/dev/null || true
+	rmdir "$GADGET/configs/c.1" 2>/dev/null || true
+	rmdir "$GADGET/functions/rndis.usb0" 2>/dev/null || true
+	rmdir "$GADGET/strings/0x409" 2>/dev/null || true
+	rmdir "$GADGET" 2>/dev/null || true
+}
+
+start_gadget() {
+	[ -n "$(udc)" ] || return 1
+	[ -d "$GADGET" ] && return 0
+	modprobe libcomposite
+	modprobe usb_f_rndis
+	mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+	mkdir -p "$GADGET/strings/0x409" "$GADGET/configs/c.1/strings/0x409" \
+		"$GADGET/functions/rndis.usb0"
+	echo 0x0525 > "$GADGET/idVendor"
+	echo 0xa4a2 > "$GADGET/idProduct"
+	echo "R36S" > "$GADGET/strings/0x409/manufacturer"
+	echo "RNDIS/Ethernet Gadget" > "$GADGET/strings/0x409/product"
+	echo "CDC" > "$GADGET/configs/c.1/strings/0x409/configuration"
+	ln -s "$GADGET/functions/rndis.usb0" "$GADGET/configs/c.1/rndis.usb0"
+	echo "$(udc)" > "$GADGET/UDC"
+}
+
+usbdisk_mode() {
+	[ -f /run/usbdisk ] && return 0
+	[ -x /usr/local/sbin/menu-held ] && /usr/local/sbin/menu-held
+}
+
+case "$1" in
+start)
+	if usbdisk_mode; then
+		exit 0
+	fi
+	(
+		while true; do
+			if ! usbdisk_mode; then
+				start_gadget || true
+				bring_up || true
+			fi
+			sleep 1
+		done
+	) &
+	;;
+stop)
+	ifconfig usb0 down 2>/dev/null || true
+	stop_gadget
+	;;
+esac

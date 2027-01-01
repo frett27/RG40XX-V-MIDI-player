@@ -15,7 +15,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
 FONTS = HERE / "../../player/fonts"
-RAW = HERE / "userpatches/overlay/player/usr/local/share/player/splash.raw"
+RAW = HERE / "../shared/splash.raw"
+RG40_RAW = HERE / "userpatches/overlay/player/usr/local/share/player/splash.raw"
 SIZE = (640, 480)
 SMOOTH = 4
 
@@ -54,5 +55,8 @@ image = draw()
 if len(sys.argv) > 1:
     image = ImageOps.fit(Image.open(sys.argv[1]).convert("RGB"), SIZE)
 image.save(HERE / "splash.png", optimize=True)
+pixels = image.convert("RGBA").tobytes("raw", "BGRA")
 RAW.parent.mkdir(parents=True, exist_ok=True)
-RAW.write_bytes(image.convert("RGBA").tobytes("raw", "BGRA"))
+RAW.write_bytes(pixels)
+RG40_RAW.parent.mkdir(parents=True, exist_ok=True)
+RG40_RAW.write_bytes(pixels)
