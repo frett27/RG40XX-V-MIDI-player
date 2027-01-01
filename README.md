@@ -35,7 +35,7 @@ The screens are captures of the application; the console around them is a drawin
 
 To install from a release, follow [Install](#install). To build an image yourself, follow the install document of that console: [bsp/rg40xxv/install.md](bsp/rg40xxv/install.md) or [bsp/r36s/install.md](bsp/r36s/install.md).
 
-**Status:** in development. On both consoles, the dedicated system starts the application at power-on. On the RG40XX V, sound, buttons, songs sent to the instrument and notes received from it work; the main open point is short sound dropouts when the speaker is on. On the R36S, the MIDI adapter on the OTG port was confirmed on 2026-12-27. Details are in [AGENTS.md](AGENTS.md) and in the platform folders.
+**Status:** in development. On both consoles, the dedicated system starts the application at power-on. On the RG40XX V, sound, buttons, songs sent to the instrument and notes received from it work; the main open point is short sound dropouts when the speaker is on. On the R36S, the MIDI adapter on the OTG port was confirmed on 2026-12-27, and the v0.4 image on 2027-01-01. Details are in [AGENTS.md](AGENTS.md) and in the platform folders.
 
 ## Install
 
