@@ -96,6 +96,8 @@ While the computer uses the disk, Files on the console asks you to eject it firs
 
 Both consoles also turn themselves off after 5 minutes without a button, a song or a note from the instrument. A warning shows for the last 30 seconds: press any button to stay on. To disable this, open Settings and set **Turn off after 5 minutes without use** to Off. The console remembers it.
 
+**Change the language.** The interface is in English, French, German, Dutch, Spanish or Italian. Open Settings with L1 from the first screen, go down to **Language**, then press left or right. The USB disk screens use the same language.
+
 The buttons of each screen are listed in [functional.md](functional.md#user-interface).
 
 ### If something goes wrong
@@ -151,6 +153,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | `bsp/` | Board support: one folder per console, plus the shared card writer |
 | `player/` | Rust application |
 | `usbdisk/` | USB disk and file manager, started by holding Menu at power-on |
+| `lang/` | Languages of the interface, shared by `player` and `usbdisk`. The texts are in `texts.rs` of each application |
 | `egui-mali/` | Display library for egui on Mali consoles, made to be used in other projects too: see its [README](egui-mali/README.md) |
 | `datasheet/` | Datasheets and standards |
 | `images/` | Pictures of this documentation |

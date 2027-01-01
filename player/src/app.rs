@@ -8,14 +8,17 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+use lang::Lang;
+
 use crate::battery::{self, Battery};
 use crate::buttons::Button;
-use crate::console::Console;
+use crate::console::{Console, Settings};
 use crate::files::{self, Entry};
 use crate::message::{note_name, Message, Parser};
 use crate::midi::{self, Device, Input, Output};
-use crate::song::{Playback, Report, Song};
+use crate::song::{NoNote, Playback, Report, Song};
 use crate::sound::{self, Command};
+use crate::texts::texts;
 
 /// Lines of the monitor.
 const LOG_ROWS: usize = 10;
@@ -33,15 +36,15 @@ const IDLE_LIMIT: Duration = Duration::from_secs(5 * 60);
 const IDLE_WARNING: Duration = Duration::from_secs(30);
 
 /// Note buttons and their distance in semitones from C: a major scale.
-pub const PADS: [(Button, &str, u8); 8] = [
-    (Button::Left, "left", 0),
-    (Button::Down, "down", 2),
-    (Button::Up, "up", 4),
-    (Button::Right, "right", 5),
-    (Button::Y, "Y", 7),
-    (Button::B, "B", 9),
-    (Button::X, "X", 11),
-    (Button::A, "A", 12),
+pub const PADS: [(Button, u8); 8] = [
+    (Button::Left, 0),
+    (Button::Down, 2),
+    (Button::Up, 4),
+    (Button::Right, 5),
+    (Button::Y, 7),
+    (Button::B, 9),
+    (Button::X, 11),
+    (Button::A, 12),
 ];
 
 pub enum Event {
@@ -77,9 +80,15 @@ pub enum Setting {
     Channel,
     Velocity,
     AutoOff,
+    Language,
 }
 
-const SETTINGS: [Setting; 3] = [Setting::Channel, Setting::Velocity, Setting::AutoOff];
+const SETTINGS: [Setting; 4] = [
+    Setting::Channel,
+    Setting::Velocity,
+    Setting::AutoOff,
+    Setting::Language,
+];
 
 /// The automatic power-off, once it is close.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,6 +149,7 @@ pub struct View {
     pub battery: Option<Battery>,
     /// Turn the console off when nobody uses it.
     pub auto_off: bool,
+    pub lang: Lang,
     /// Takes the whole screen.
     pub power_off: Option<PowerOff>,
 }
@@ -196,6 +206,7 @@ impl App {
                 error: None,
                 battery: battery::read(),
                 auto_off: true,
+                lang: Lang::default(),
                 power_off: None,
             },
             sound,
@@ -218,7 +229,9 @@ impl App {
     }
 
     pub fn on_console(mut self, console: Console) -> Self {
-        self.view.auto_off = console.auto_off();
+        let Settings { auto_off, lang } = console.settings();
+        self.view.auto_off = auto_off;
+        self.view.lang = lang;
         self.console = Some(console);
         self
     }
@@ -313,7 +326,8 @@ impl App {
         } else if !left.is_zero() {
             Some(PowerOff::In(left.as_secs_f32().ceil() as u64))
         } else if let Err(error) = console.power_off() {
-            self.view.error = Some(format!("Power-off: {error}"));
+            let title = texts(self.view.lang).power_off_failed;
+            self.view.error = Some(format!("{title}: {error}"));
             self.last_activity = now;
             None
         } else {
@@ -459,6 +473,11 @@ impl App {
         let song = match Song::load(&entry.path) {
             Ok(song) => song,
             Err(error) => {
+                let error = if error.is::<NoNote>() {
+                    texts(self.view.lang).no_note.to_string()
+                } else {
+                    error.to_string()
+                };
                 self.view.error = Some(format!("{}: {error}", entry.name));
                 return;
             }
@@ -545,15 +564,30 @@ impl App {
             }
             (Button::Left | Button::Right | Button::A, Setting::AutoOff) => {
                 view.auto_off = !view.auto_off;
-                if let Some(console) = &self.console {
-                    let saved = console.save_auto_off(view.auto_off);
-                    view.error = saved
-                        .err()
-                        .map(|error| format!("Setting not saved: {error}"));
-                }
+                self.save_settings();
+            }
+            (Button::Left, Setting::Language) => {
+                view.lang = view.lang.previous();
+                self.save_settings();
+            }
+            (Button::Right | Button::A, Setting::Language) => {
+                view.lang = view.lang.next();
+                self.save_settings();
             }
             _ => {}
         }
+    }
+
+    fn save_settings(&mut self) {
+        let Some(console) = &self.console else {
+            return;
+        };
+        let saved = console.save(Settings {
+            auto_off: self.view.auto_off,
+            lang: self.view.lang,
+        });
+        let title = texts(self.view.lang).not_saved;
+        self.view.error = saved.err().map(|error| format!("{title}: {error}"));
     }
 
     /// Release the note this button started, whatever the octave is now.
@@ -743,7 +777,7 @@ impl App {
 
 /// The MIDI key a note button plays.
 pub fn pad_key(button: Button, octave: u8) -> Option<u8> {
-    let (_, _, offset) = PADS.iter().find(|(pad, _, _)| *pad == button)?;
+    let (_, offset) = PADS.iter().find(|(pad, _)| *pad == button)?;
     Some((octave + 1) * 12 + offset)
 }
 
@@ -1063,12 +1097,31 @@ mod tests {
         app.check_idle(app.last_activity + IDLE_LIMIT * 2);
         assert_eq!(app.view.power_off, None);
         // Kept for the next start.
-        assert!(!Console::new(path.clone(), || Ok(())).auto_off());
+        assert!(!Console::new(path.clone(), || Ok(())).settings().auto_off);
         // Turned on again, the five minutes start from now.
         app.press(Button::Right);
         app.check_idle(app.last_activity + SCAN_PERIOD);
         assert_eq!(app.view.power_off, None);
         assert_eq!(offs.try_iter().count(), 0);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn the_language_is_kept_with_the_other_settings() {
+        let (mut app, _offs, path) = on_console("language");
+        app.view.screen = Screen::Settings;
+        app.press(Button::Down);
+        app.press(Button::Down);
+        app.press(Button::A);
+        app.press(Button::Down);
+        app.press(Button::Right);
+        assert_eq!(app.view.lang, Lang::French);
+        app.press(Button::Left);
+        app.press(Button::Left);
+        assert_eq!(app.view.lang, Lang::Italian);
+        let next = Console::new(path.clone(), || Ok(()));
+        let next = super::tests::app().0.on_console(next);
+        assert_eq!((next.view.lang, next.view.auto_off), (Lang::Italian, false));
         std::fs::remove_file(path).unwrap();
     }
 
@@ -1086,7 +1139,7 @@ mod tests {
         let mut app = app.on_console(Console::new("/nonexistent/settings".into(), fail));
         app.check_idle(app.last_activity + IDLE_LIMIT);
         assert_eq!(app.view.power_off, None);
-        assert_eq!(app.view.error, Some("Power-off: refused".into()));
+        assert_eq!(app.view.error, Some("Power-off failed: refused".into()));
     }
 
     #[test]

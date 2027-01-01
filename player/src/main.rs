@@ -12,6 +12,7 @@ mod realtime;
 mod screens;
 mod song;
 mod sound;
+mod texts;
 
 use std::error::Error;
 use std::process::ExitCode;

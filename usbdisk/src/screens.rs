@@ -9,6 +9,7 @@ use egui::{
 };
 
 use crate::app::{Screen, View};
+use crate::texts::texts;
 use crate::volume::Link;
 
 pub const WIDTH: f32 = 640.0;
@@ -52,6 +53,7 @@ pub fn set_fonts(context: &Context) {
 }
 
 pub fn draw(painter: &Painter, view: &View) {
+    let texts = texts(view.lang);
     painter.rect_filled(area(0.0, 0.0, WIDTH, HEIGHT), 0, BACKGROUND);
     draw_header(painter, view);
     match view.screen {
@@ -60,20 +62,17 @@ pub fn draw(painter: &Painter, view: &View) {
     }
     draw_footer(painter, view);
     if view.confirm_delete {
-        draw_confirm(painter, "Delete this item?", "A  delete    B  keep");
+        draw_confirm(painter, texts.delete, texts.delete_hint);
     }
     if view.confirm_restart {
-        draw_confirm(
-            painter,
-            "Restart into the MIDI player?",
-            "A  restart    B  stay",
-        );
+        draw_confirm(painter, texts.restart, texts.restart_hint);
     }
 }
 
 fn draw_header(painter: &Painter, view: &View) {
+    let texts = texts(view.lang);
     painter.rect_filled(area(0.0, 0.0, WIDTH, HEADER_HEIGHT), 0, PANEL);
-    let titles = [(Screen::Help, "Help"), (Screen::Files, "Files")];
+    let titles = [(Screen::Help, texts.help), (Screen::Files, texts.files)];
     for (index, (screen, title)) in titles.into_iter().enumerate() {
         let x = 80.0 + index as f32 * 160.0;
         let color = if view.screen == screen { TEXT } else { DIM };
@@ -86,8 +85,8 @@ fn draw_header(painter: &Painter, view: &View) {
         );
     }
     let status = match view.link {
-        Link::Connected => "Computer",
-        Link::Waiting => "No computer",
+        Link::Connected => texts.computer,
+        Link::Waiting => texts.no_computer,
     };
     write(
         painter,
@@ -106,17 +105,8 @@ fn draw_header(painter: &Painter, view: &View) {
 }
 
 fn draw_help(painter: &Painter, view: &View) {
-    let lines = [
-        "Unplug the MIDI adapter. This port cannot do both.",
-        "Plug a data USB cable from the console to the computer.",
-        "The computer sees a disk named MIDI.",
-        "Copy .mid files into folders, as on the Files screen.",
-        "Eject the disk on the computer before unplugging.",
-        "Then press Start, and restart without holding Menu.",
-        "Use a data cable, not a charge-only cable.",
-        "Windows and Linux both read this disk.",
-    ];
-    for (index, line) in lines.into_iter().enumerate() {
+    let texts = texts(view.lang);
+    for (index, line) in texts.help_lines.into_iter().enumerate() {
         write(
             painter,
             pos2(28.0, HEADER_HEIGHT + 28.0 + index as f32 * 28.0),
@@ -126,8 +116,8 @@ fn draw_help(painter: &Painter, view: &View) {
         );
     }
     let space = match (view.local, view.free_mb) {
-        (true, Some(free)) => format!("{free} MB free on the MIDI disk"),
-        (false, _) => "The computer is using the disk.".into(),
+        (true, Some(free)) => texts.free.replace("{}", &free.to_string()),
+        (false, _) => texts.in_use.into(),
         _ => String::new(),
     };
     if !space.is_empty() {
@@ -142,18 +132,19 @@ fn draw_help(painter: &Painter, view: &View) {
 }
 
 fn draw_files(painter: &Painter, view: &View) {
+    let texts = texts(view.lang);
     if !view.local {
         write(
             painter,
             pos2(WIDTH / 2.0, HEIGHT / 2.0),
             Align2::CENTER_CENTER,
-            "Eject the disk on the computer, then unplug the cable.",
+            texts.eject_and_unplug,
             regular(16.0, TEXT),
         );
         return;
     }
     let folder = if view.folder_name.is_empty() {
-        "MIDI files"
+        texts.midi_files
     } else {
         &view.folder_name
     };
@@ -169,7 +160,7 @@ fn draw_files(painter: &Painter, view: &View) {
             painter,
             pos2(WIDTH / 2.0, HEIGHT / 2.0),
             Align2::CENTER_CENTER,
-            "This folder is empty",
+            texts.empty,
             regular(18.0, DIM),
         );
         return;
@@ -203,27 +194,24 @@ fn draw_files(painter: &Painter, view: &View) {
 }
 
 fn draw_footer(painter: &Painter, view: &View) {
+    let texts = texts(view.lang);
     painter.rect_filled(area(0.0, FOOTER_TOP, WIDTH, HEIGHT - FOOTER_TOP), 0, PANEL);
     let hint = match view.screen {
-        Screen::Help => "L1 / R1  files    Start  restart into the player",
-        Screen::Files => "A  open    B  back    X  delete    Start  restart",
+        Screen::Help => texts.help_hint,
+        Screen::Files => texts.files_hint,
+    };
+    // The next button clears the error, and shows the hint again.
+    let (text, color) = match &view.error {
+        Some(error) => (&error[..], WARNING),
+        None => (hint, DIM),
     };
     write(
         painter,
         pos2(14.0, (FOOTER_TOP + HEIGHT) / 2.0),
         Align2::LEFT_CENTER,
-        hint,
-        regular(13.0, DIM),
+        text,
+        regular(13.0, color),
     );
-    if let Some(error) = &view.error {
-        write(
-            painter,
-            pos2(WIDTH - 14.0, (FOOTER_TOP + HEIGHT) / 2.0),
-            Align2::RIGHT_CENTER,
-            error,
-            regular(13.0, WARNING),
-        );
-    }
 }
 
 fn draw_confirm(painter: &Painter, title: &str, hint: &str) {
@@ -296,4 +284,93 @@ fn write(painter: &Painter, position: Pos2, anchor: Align2, text: &str, style: S
     let place = anchor.anchor_size(position, galley.size());
     painter.galley(place.min, galley, style.color);
     place
+}
+
+#[cfg(test)]
+mod tests {
+    use lang::Lang;
+
+    use super::*;
+
+    /// The translations are complete on every screen: not cut, no overlap.
+    #[test]
+    fn every_language_fits() {
+        let view = |screen, link, local| View {
+            lang: Lang::English,
+            screen,
+            link,
+            local,
+            free_mb: Some(12345),
+            folder_name: String::new(),
+            files: Vec::new(),
+            cursor: 0,
+            confirm_delete: false,
+            confirm_restart: false,
+            error: None,
+        };
+        for lang in Lang::ALL {
+            let texts = texts(lang);
+            let mut views = vec![
+                view(Screen::Help, Link::Waiting, true),
+                view(Screen::Help, Link::Connected, false),
+                view(Screen::Files, Link::Waiting, true),
+                view(Screen::Files, Link::Connected, false),
+            ];
+            for error in [texts.eject_first, texts.unplug_first, texts.not_empty] {
+                let mut view = view(Screen::Files, Link::Connected, false);
+                view.error = Some(error.into());
+                views.push(view);
+            }
+            for mut view in views {
+                view.lang = lang;
+                check(&view, area(0.0, 0.0, WIDTH, HEIGHT));
+            }
+            // Over the screen behind, in its box.
+            for (title, hint) in [
+                (texts.delete, texts.delete_hint),
+                (texts.restart, texts.restart_hint),
+            ] {
+                let places = draw_texts(|painter| draw_confirm(painter, title, hint));
+                for (place, text, is_cut) in places {
+                    let is_inside = area(90.0, 180.0, WIDTH - 180.0, 120.0).contains_rect(place);
+                    assert!(is_inside && !is_cut, "{lang:?}: {text} at {place}");
+                }
+            }
+        }
+    }
+
+    fn check(view: &View, screen: Rect) {
+        let texts = draw_texts(|painter| draw(painter, view));
+        for (index, (place, text, is_cut)) in texts.iter().enumerate() {
+            let lang = view.lang;
+            assert!(!is_cut, "{lang:?}: {text} is cut");
+            assert!(screen.contains_rect(*place), "{lang:?}: {text} at {place}");
+            for (other, neighbour, _) in &texts[index + 1..] {
+                let overlap = place.intersect(*other);
+                let is_apart = overlap.width() <= 0.0 || overlap.height() <= 0.0;
+                assert!(is_apart, "{lang:?}: {text} over {neighbour}");
+            }
+        }
+    }
+
+    /// Each text, its place, and whether it was cut.
+    fn draw_texts(draw: impl Fn(&Painter)) -> Vec<(Rect, String, bool)> {
+        let context = Context::default();
+        set_fonts(&context);
+        let input = egui::RawInput {
+            screen_rect: Some(area(0.0, 0.0, WIDTH, HEIGHT)),
+            ..Default::default()
+        };
+        let mut output = context.run_ui(input, |ui| draw(ui.painter()));
+        output.textures_delta.clear(); // nothing to paint them on
+        let texts = output.shapes.iter().filter_map(|clipped| {
+            let egui::Shape::Text(text) = &clipped.shape else {
+                return None;
+            };
+            let galley = &text.galley;
+            let place = Rect::from_min_size(text.pos, galley.size());
+            Some((place, galley.text().to_string(), galley.elided))
+        });
+        texts.collect()
+    }
 }

@@ -69,7 +69,7 @@ The image is written to `output/images/` in the Armbian folder.
 | Processor speed | `schedutil` instead of `ondemand`, see [Processor speed](#processor-speed) |
 | Stick light | Off. Armbian shows a rainbow, which takes 17% of a core |
 | Power button | Shuts down (SYS-3) instead of the suspend of Armbian |
-| SSH | `root`, only with the key put in the image. No question at the first login |
+| SSH | `root`, only with the key put in the image. A published image has no key, so no SSH access. No question at the first login |
 
 It builds `player` and `usbdisk`, and needs `cross` and the music in `midi/`. With the SSH public key that will open the console:
 

@@ -1,8 +1,9 @@
 #!/bin/sh
 # Build the published images of both consoles, compress them, and write
 # SHA256SUMS. Does not create the GitHub release and does not write a card.
+# The images are public: no SSH key goes in them.
 #
-#   bsp/make-release.sh [SSH public key]
+#   bsp/make-release.sh
 #
 # Needs the piano library in midi/, or MIDI=/path/to/midi.
 # Output: ~/.cache/midi-player-release/
@@ -10,21 +11,20 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
-KEY=${1:-$HOME/.ssh/id_rsa.pub}
 MIDI=${MIDI:-$ROOT/midi}
 OUT=${OUT:-$HOME/.cache/midi-player-release}
 RG_IMG=${RG_IMG:-$HOME/.cache/rg40xxv-bsp/armbian-build/output/images}
 R36S_IMG=${R36S_IMG:-$HOME/.cache/r36s-bsp/r36s-player.img}
 
-[ -f "$KEY" ] || { echo "Missing SSH public key $KEY" >&2; exit 1; }
+[ $# -eq 0 ] || { echo "No argument: a published image has no SSH key" >&2; exit 1; }
 [ -d "$MIDI" ] || { echo "Missing MIDI library $MIDI" >&2; exit 1; }
 
 (cd "$ROOT/player" && cross build --release --target aarch64-unknown-linux-gnu)
 (cd "$ROOT/usbdisk" && cross build --release --target aarch64-unknown-linux-gnu)
 
-MIDI="$MIDI" "$HERE/rg40xxv/build-player-image.sh" "$KEY"
+MIDI="$MIDI" "$HERE/rg40xxv/build-player-image.sh"
 "$HERE/r36s/build-image.sh"
-MIDI="$MIDI" "$HERE/r36s/add-player.sh" "$KEY"
+MIDI="$MIDI" "$HERE/r36s/add-player.sh"
 
 RG_SRC=$(ls -1 "$RG_IMG"/*-player_minimal.img | tail -n 1)
 [ -f "$RG_SRC" ] || { echo "Missing RG40XX V player image in $RG_IMG" >&2; exit 1; }

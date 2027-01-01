@@ -70,7 +70,7 @@ impl Song {
             .iter()
             .find(|(_, bytes)| bytes[0] & 0xf0 == 0x90 && bytes[2] > 0)
             .map(|(time, _)| *time)
-            .ok_or("No note in this file")?;
+            .ok_or(NoNote)?;
         for (time, _) in &mut messages {
             *time = time.saturating_sub(first_note);
         }
@@ -81,6 +81,18 @@ impl Song {
         self.messages.last().map_or(Duration::ZERO, |last| last.0)
     }
 }
+
+/// The file is valid, and has nothing to play.
+#[derive(Debug)]
+pub struct NoNote;
+
+impl std::fmt::Display for NoNote {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("no note in this file")
+    }
+}
+
+impl Error for NoNote {}
 
 /// What a song does while it plays.
 #[derive(Clone, Debug, PartialEq, Eq)]

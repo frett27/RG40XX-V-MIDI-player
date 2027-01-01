@@ -2,7 +2,7 @@
 # Copy the R36S base image and put `player`, the SoundFont and the MIDI
 # library in its root filesystem. Does not write a card.
 #
-#   bsp/r36s/add-player.sh [SSH public key]
+#   bsp/r36s/add-player.sh [SSH public key]     without a key: none is added
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
@@ -10,7 +10,7 @@ ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 CACHE=${CACHE:-$HOME/.cache/r36s-bsp}
 BASE=${BASE:-$CACHE/buildroot-r36s/output/images/sdcard.img}
 OUT=${OUT:-$CACHE/r36s-player.img}
-KEY=${1:-$HOME/.ssh/id_rsa.pub}
+KEY=${1:-}
 MIDI=${MIDI:-$ROOT/midi}
 PLAYER=${PLAYER:-$ROOT/player/target/aarch64-unknown-linux-gnu/release/player}
 USBDISK=${USBDISK:-$ROOT/usbdisk/target/aarch64-unknown-linux-gnu/release/usbdisk}
@@ -22,7 +22,7 @@ SHARED=$ROOT/bsp/shared
 [ -x "$USBDISK" ] || { echo "Missing $USBDISK: build usbdisk first" >&2; exit 1; }
 [ -f "$SF2" ] || { echo "Missing SoundFont $SF2" >&2; exit 1; }
 [ -d "$MIDI" ] || { echo "Missing MIDI library $MIDI" >&2; exit 1; }
-[ -f "$KEY" ] || { echo "Missing SSH public key $KEY" >&2; exit 1; }
+[ -z "$KEY" ] || [ -f "$KEY" ] || { echo "Missing SSH public key $KEY" >&2; exit 1; }
 [ -x "$SHARED/compile-menu-held.sh" ] || { echo "Missing $SHARED" >&2; exit 1; }
 
 ROOTFS=$CACHE/r36s-rootfs.ext4
@@ -72,7 +72,7 @@ put "$SHARED/usbdisk-gadget" /usr/local/sbin/usbdisk-gadget 0100755
 put "$SHARED/player-midi-volume" /usr/local/sbin/player-midi-volume 0100755
 put "$SHARED/player-boot" /usr/local/sbin/player-boot 0100755
 put "$HERE/overlay/etc/default/usbdisk-gadget" /etc/default/usbdisk-gadget 0100644
-put "$KEY" /root/.ssh/authorized_keys 0100600
+[ -z "$KEY" ] || put "$KEY" /root/.ssh/authorized_keys 0100600
 
 MENU=$CACHE/r36s-menu-held
 "$SHARED/compile-menu-held.sh" "$MENU"

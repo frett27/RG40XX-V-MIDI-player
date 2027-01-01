@@ -1,4 +1,4 @@
-//! What only a console has: a setting kept on the card, and the power-off.
+//! What only a console has: settings kept on the card, and the power-off.
 //!
 //! The laptop runs the same application, and must never be turned off by it.
 
@@ -7,11 +7,27 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use lang::{setting, Lang, SETTINGS_FILE};
+
 /// Installed by the images of both consoles, and only by them.
 const LAUNCHER: &str = "/usr/local/sbin/player-boot";
-/// On the card, outside the MIDI folder that a computer sees.
-const SETTINGS: &str = "/var/lib/player/settings";
-const AUTO_OFF: &str = "auto_off";
+
+/// What is kept after the power-off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settings {
+    pub auto_off: bool,
+    pub lang: Lang,
+}
+
+impl Settings {
+    /// What is missing or damaged takes its default value.
+    fn parse(text: &str) -> Self {
+        Self {
+            auto_off: setting(text, "auto_off") != Some("off"),
+            lang: Lang::from_settings(text),
+        }
+    }
+}
 
 pub struct Console {
     settings: PathBuf,
@@ -23,7 +39,7 @@ impl Console {
     pub fn find() -> Option<Self> {
         Path::new(LAUNCHER)
             .is_file()
-            .then(|| Self::new(SETTINGS.into(), power_off))
+            .then(|| Self::new(SETTINGS_FILE.into(), power_off))
     }
 
     pub fn new(settings: PathBuf, power_off: impl Fn() -> io::Result<()> + Send + 'static) -> Self {
@@ -38,21 +54,18 @@ impl Console {
         (self.power_off)()
     }
 
-    /// On, unless the user has turned it off.
-    pub fn auto_off(&self) -> bool {
-        let text = fs::read_to_string(&self.settings).unwrap_or_default();
-        !text
-            .lines()
-            .filter_map(|line| line.split_once('='))
-            .any(|(name, value)| name.trim() == AUTO_OFF && value.trim() == "off")
+    pub fn settings(&self) -> Settings {
+        Settings::parse(&fs::read_to_string(&self.settings).unwrap_or_default())
     }
 
     /// Written beside and renamed, so that a power cut leaves the old file or
     /// the new one.
-    pub fn save_auto_off(&self, is_on: bool) -> io::Result<()> {
+    pub fn save(&self, settings: Settings) -> io::Result<()> {
         let new = self.settings.with_extension("new");
         let mut file = File::create(&new)?;
-        writeln!(file, "{AUTO_OFF}={}", if is_on { "on" } else { "off" })?;
+        let auto_off = if settings.auto_off { "on" } else { "off" };
+        writeln!(file, "auto_off={auto_off}")?;
+        writeln!(file, "language={}", settings.lang.code())?;
         file.sync_all()?;
         fs::rename(&new, &self.settings)
     }
@@ -80,16 +93,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_automatic_power_off_is_on_until_the_user_turns_it_off() {
+    fn the_settings_are_read_back() {
         let path = std::env::temp_dir().join(format!("player-settings-{}", std::process::id()));
-        let console = || Console::new(path.clone(), || Ok(()));
-        assert!(console().auto_off());
-        console().save_auto_off(false).unwrap();
-        assert!(!console().auto_off());
-        console().save_auto_off(true).unwrap();
-        assert!(console().auto_off());
+        let console = Console::new(path.clone(), || Ok(()));
+        let default = Settings {
+            auto_off: true,
+            lang: Lang::English,
+        };
+        assert_eq!(console.settings(), default);
+        let chosen = Settings {
+            auto_off: false,
+            lang: Lang::Italian,
+        };
+        console.save(chosen).unwrap();
+        assert_eq!(console.settings(), chosen);
+        // From the version without languages.
+        fs::write(&path, "auto_off=off\n").unwrap();
+        assert!(!console.settings().auto_off);
         fs::write(&path, "damaged").unwrap();
-        assert!(console().auto_off());
+        assert_eq!(console.settings(), default);
         fs::remove_file(path).unwrap();
     }
 }

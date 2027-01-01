@@ -142,7 +142,7 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | SYS-1 | Start the application at power-on, and restart it if it crashes. | 1 |
 | SYS-2 | Show the battery level. | 2 |
 | SYS-3 | Shut down cleanly with the power button. | 1 |
-| SYS-4 | Keep the settings after power-off. | 2 |
+| SYS-4 | Keep the settings after power-off. *Written for the automatic power-off and the language.* | 2 |
 | SYS-5 | Allow an update of the application over SSH, without writing the card again. | 1 |
 | SYS-6 | Show a picture while the console starts, not the messages of Linux. | 1 |
 | SYS-7 | If the application does not start, show the reason on the screen. | 1 |
@@ -150,6 +150,7 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | SYS-9 | Hold Menu at power-on to open the USB disk instead of the player. A start without Menu runs the player. | 2 |
 | SYS-10 | Show the MIDI folder to a computer as a USB disk, and allow browsing and deleting those files on the console. | 2 |
 | SYS-11 | Turn the console off after 5 minutes without use, to save the battery. A button, a song being played or a note from the instrument counts as use; a paused song, the MIDI clock and active sensing do not. A warning takes the screen for the last 30 seconds, and any button cancels it. The settings can disable this, and the choice is kept after power-off. | 2 |
+| SYS-12 | Show the interface in English, French, German, Dutch, Spanish or Italian, chosen in the settings and kept after power-off. The USB disk screens follow the same choice. The start-up picture, the MIDI names of the monitor and the technical errors of Linux stay in English. | 2 |
 
 ### Safety of the controlled device
 
@@ -171,7 +172,7 @@ Proposed screens, on 640 × 480 **(to confirm)**:
 2. **Monitor**: live messages, active notes. *Written.*
 3. **Play**: notes from the buttons. *Written, for the synth and the device.*
 4. **Files**: `.mid` list and transport. *Written.*
-5. **Settings**: channel, velocity, automatic power-off (SYS-11), SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
+5. **Settings**: channel, velocity, automatic power-off (SYS-11), language (SYS-12), SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
 
 | Control | Action |
 | --- | --- |

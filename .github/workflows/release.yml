@@ -22,6 +22,7 @@ jobs:
           . "$HOME/.cargo/env"
           cargo install cross --version 0.2.5 --locked
           rustup target add aarch64-unknown-linux-gnu
+          (cd lang && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
           (cd player && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
           (cd usbdisk && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
           (cd player && cross build --release --target aarch64-unknown-linux-gnu)

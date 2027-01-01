@@ -17,6 +17,8 @@ signal-hook = "0.3"
 egui = { version = "0.38", default-features = false }
 egui-mali = { path = "../egui-mali" }
 
+lang = { path = "../lang" }
+
 # Laptop: the same interface in a window.
 [target.'cfg(not(target_arch = "aarch64"))'.dependencies.eframe]
 version = "0.38"

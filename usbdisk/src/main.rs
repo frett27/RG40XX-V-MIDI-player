@@ -5,6 +5,7 @@ mod buttons;
 mod files;
 mod gui;
 mod screens;
+mod texts;
 mod volume;
 
 use std::error::Error;
