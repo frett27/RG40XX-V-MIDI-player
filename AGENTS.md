@@ -25,7 +25,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Stream | Folder | State on 2026-12-24, 16:40 |
 | --- | --- | --- |
 | System image | `bsp/rg40xxv/` | 19:05: Armbian on the spare card starts `player` alone (installed over SSH), with a start-up picture and the logs on the card. Sound, buttons and adapter confirmed by the user. Complete image with `player` not started yet. USB disk: Menu at boot starts `usbdisk`. On 2026-12-24 the computer saw the gadget disk (`musb-hdrc.5.auto`, label MIDI) and a file written there was kept |
-| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under Armbian. MIDI files: whole songs played to the Disklavier. Interface on egui, with our own display library `egui-mali/`. `usbdisk/` is the Menu-boot file manager |
+| Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under Armbian. MIDI files: whole songs played to the Disklavier. Interface on egui, with our own display library `egui-mali/`. `usbdisk/` is the Menu-boot file manager. The header shows the battery level on the RG40XX V and the R36S; the user confirmed 0% on a discharged R36S on 2026-12-27 |
 | Documents, console tests | root files | MIDI input confirmed by the user |
 | R36S | `bsp/r36s/` | 2026-12-26: original card identified as Panel 4, not written. Spare-card image in progress. Facts: [bsp/r36s/README.md](bsp/r36s/README.md) |
 

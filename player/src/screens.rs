@@ -89,8 +89,16 @@ fn draw_header(painter: &Painter, view: &View) {
         (Screen::Files, "Files"),
         (Screen::Settings, "Settings"),
     ];
+    let tabs_left = if view.battery.is_some() { 122.0 } else { 50.0 };
+    let tab_step = if view.battery.is_some() { 72.0 } else { 88.0 };
+    let tab_width = if view.battery.is_some() { 68.0 } else { 84.0 };
     for (index, (screen, title)) in tabs.into_iter().enumerate() {
-        let tab = area(50.0 + index as f32 * 88.0, 0.0, 84.0, HEADER_HEIGHT);
+        let tab = area(
+            tabs_left + index as f32 * tab_step,
+            0.0,
+            tab_width,
+            HEADER_HEIGHT,
+        );
         let is_active = screen == view.screen;
         let style = if is_active {
             bold(16.0, TEXT)
@@ -109,6 +117,10 @@ fn draw_header(painter: &Painter, view: &View) {
         write(painter, keycap.center(), Align2::CENTER_CENTER, name, style);
     }
 
+    if let Some(battery) = view.battery {
+        draw_battery(painter, battery, 50.0, MIDDLE);
+    }
+
     if view.muted {
         let right = pos2(WIDTH - 14.0, MIDDLE);
         let style = bold(15.0, WARNING);
@@ -120,6 +132,34 @@ fn draw_header(painter: &Painter, view: &View) {
             painter.rect_filled(bar, 2, color);
         }
     }
+}
+
+fn draw_battery(painter: &Painter, battery: crate::battery::Battery, left: f32, middle: f32) {
+    let color = if battery.percent <= 15 { WARNING } else { TEXT };
+    let body = area(left, middle - 7.0, 22.0, 14.0);
+    painter.rect_stroke(body, 2, Stroke::new(1.5, color), StrokeKind::Inside);
+    painter.rect_filled(area(body.max.x, middle - 3.0, 3.0, 6.0), 1, color);
+    let fill_width = (body.width() - 4.0) * f32::from(battery.percent) / 100.0;
+    if fill_width > 0.0 {
+        let fill = if battery.charging { ACCENT } else { color };
+        painter.rect_filled(
+            area(
+                body.min.x + 2.0,
+                body.min.y + 2.0,
+                fill_width,
+                body.height() - 4.0,
+            ),
+            1,
+            fill,
+        );
+    }
+    write(
+        painter,
+        pos2(body.max.x + 6.0, middle),
+        Align2::LEFT_CENTER,
+        &format!("{}%", battery.percent),
+        bold(13.0, color),
+    );
 }
 
 fn draw_footer(painter: &Painter, view: &View) {
@@ -599,6 +639,10 @@ mod tests {
             length: Duration::from_secs(3600),
             is_paused: false,
         });
+        view.battery = Some(crate::battery::Battery {
+            percent: 100,
+            charging: true,
+        });
 
         for screen in [
             Screen::Devices,
@@ -618,6 +662,32 @@ mod tests {
                     let is_apart = overlap.width() <= 0.0 || overlap.height() <= 0.0;
                     assert!(is_apart, "{screen:?}: {text} over {name}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_battery_level_is_shown_in_the_header() {
+        let (sound, _) = mpsc::channel();
+        let (events, _) = mpsc::channel();
+        let mut view = App::new(sound, events, "/nonexistent".into()).view();
+        view.battery = Some(crate::battery::Battery {
+            percent: 42,
+            charging: false,
+        });
+        let texts = texts(&view);
+        assert!(texts.iter().any(|(_, text)| text == "42%"));
+        for (place, text) in &texts {
+            assert!(
+                area(0.0, 0.0, WIDTH, HEIGHT).contains_rect(*place),
+                "{text} at {place}"
+            );
+        }
+        for (index, (place, text)) in texts.iter().enumerate() {
+            for (other, name) in &texts[index + 1..] {
+                let overlap = place.intersect(*other);
+                let is_apart = overlap.width() <= 0.0 || overlap.height() <= 0.0;
+                assert!(is_apart, "{text} over {name}");
             }
         }
     }

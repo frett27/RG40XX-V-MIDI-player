@@ -1,6 +1,7 @@
 //! MIDI player for the RG40XX V. See `functional.md`.
 
 mod app;
+mod battery;
 mod buttons;
 mod files;
 mod gui;
