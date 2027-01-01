@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::battery::{self, Battery};
 use crate::buttons::Button;
+use crate::console::Console;
 use crate::files::{self, Entry};
 use crate::message::{note_name, Message, Parser};
 use crate::midi::{self, Device, Input, Output};
@@ -26,6 +27,10 @@ const PAGE: usize = 8;
 const TEMPO_STEP: u8 = 5;
 /// Time between two looks at the MIDI ports, to see them come and go.
 const SCAN_PERIOD: Duration = Duration::from_secs(1);
+/// Without a button or music for this long, the console turns itself off.
+const IDLE_LIMIT: Duration = Duration::from_secs(5 * 60);
+/// The screen announces it this long before.
+const IDLE_WARNING: Duration = Duration::from_secs(30);
 
 /// Note buttons and their distance in semitones from C: a major scale.
 pub const PADS: [(Button, &str, u8); 8] = [
@@ -71,6 +76,17 @@ const SCREENS: [Screen; 5] = [
 pub enum Setting {
     Channel,
     Velocity,
+    AutoOff,
+}
+
+const SETTINGS: [Setting; 3] = [Setting::Channel, Setting::Velocity, Setting::AutoOff];
+
+/// The automatic power-off, once it is close.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PowerOff {
+    /// Seconds left.
+    In(u64),
+    Now,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,6 +138,10 @@ pub struct View {
     pub error: Option<String>,
     /// Absent when the machine has no battery supply.
     pub battery: Option<Battery>,
+    /// Turn the console off when nobody uses it.
+    pub auto_off: bool,
+    /// Takes the whole screen.
+    pub power_off: Option<PowerOff>,
 }
 
 pub struct App {
@@ -143,6 +163,9 @@ pub struct App {
     /// sound, and the synth takes a large part of the processor.
     muted_alone: bool,
     muted_with_device: bool,
+    /// Absent on a laptop, which is never turned off.
+    console: Option<Console>,
+    last_activity: Instant,
 }
 
 impl App {
@@ -172,6 +195,8 @@ impl App {
                 sound: sound::State::Loading,
                 error: None,
                 battery: battery::read(),
+                auto_off: true,
+                power_off: None,
             },
             sound,
             events,
@@ -187,7 +212,15 @@ impl App {
             auto_connect: true,
             muted_alone: false,
             muted_with_device: true,
+            console: None,
+            last_activity: Instant::now(),
         }
+    }
+
+    pub fn on_console(mut self, console: Console) -> Self {
+        self.view.auto_off = console.auto_off();
+        self.console = Some(console);
+        self
     }
 
     /// Handle the events until `Quit`, then release the notes of the device.
@@ -198,6 +231,7 @@ impl App {
         loop {
             if Instant::now() >= next_scan {
                 self.scan();
+                self.check_idle(Instant::now());
                 next_scan = Instant::now() + SCAN_PERIOD;
             }
             if published.as_ref() != Some(&self.view) {
@@ -223,12 +257,23 @@ impl App {
 
     fn handle(&mut self, event: Event) {
         match event {
-            Event::Button(button, true) => self.press(button),
+            Event::Button(button, true) => {
+                // This press only answers the warning.
+                let is_warned = self.view.power_off.is_some();
+                self.note_activity();
+                if !is_warned {
+                    self.press(button);
+                }
+            }
             Event::Button(button, false) => self.release(button),
             // The sound thread already has these bytes.
             Event::Midi(bytes) => {
                 for byte in bytes {
                     if let Some(message) = self.parser.push(byte) {
+                        // The others come without anyone at the instrument.
+                        if !matches!(message, Message::System(_) | Message::SysEx { .. }) {
+                            self.note_activity();
+                        }
                         self.show(message);
                     }
                 }
@@ -241,6 +286,45 @@ impl App {
                 self.send_gain();
             }
         }
+    }
+
+    /// Someone uses the console or plays the instrument.
+    fn note_activity(&mut self) {
+        if self.view.power_off != Some(PowerOff::Now) {
+            self.last_activity = Instant::now();
+            self.view.power_off = None;
+        }
+    }
+
+    fn check_idle(&mut self, now: Instant) {
+        let Some(console) = &self.console else {
+            return;
+        };
+        if self.view.power_off == Some(PowerOff::Now) {
+            return;
+        }
+        let is_playing = self.view.song.as_ref().is_some_and(|song| !song.is_paused);
+        if is_playing || !self.view.auto_off {
+            self.last_activity = now;
+        }
+        let left = IDLE_LIMIT.saturating_sub(now.saturating_duration_since(self.last_activity));
+        self.view.power_off = if left > IDLE_WARNING {
+            None
+        } else if !left.is_zero() {
+            Some(PowerOff::In(left.as_secs_f32().ceil() as u64))
+        } else if let Err(error) = console.power_off() {
+            self.view.error = Some(format!("Power-off: {error}"));
+            self.last_activity = now;
+            None
+        } else {
+            // The system now stops us with a signal, as for the power
+            // button: `run` then releases the notes of the device.
+            println!(
+                "Turned off after {} s without activity",
+                IDLE_LIMIT.as_secs()
+            );
+            Some(PowerOff::Now)
+        };
     }
 
     fn press(&mut self, button: Button) {
@@ -445,9 +529,11 @@ impl App {
     /// No note can be held here: leaving the play screen releases them.
     fn press_in_settings(&mut self, button: Button) {
         let view = &mut self.view;
+        let line = SETTINGS.iter().position(|line| *line == view.setting);
+        let line = line.unwrap_or(0);
         match (button, view.setting) {
-            (Button::Up, _) => view.setting = Setting::Channel,
-            (Button::Down, _) => view.setting = Setting::Velocity,
+            (Button::Up, _) => view.setting = SETTINGS[line.saturating_sub(1)],
+            (Button::Down, _) => view.setting = SETTINGS[(line + 1).min(SETTINGS.len() - 1)],
             (Button::Left, Setting::Channel) => view.channel = view.channel.saturating_sub(1),
             (Button::Right, Setting::Channel) => view.channel = (view.channel + 1).min(15),
             // A velocity of 0 would be a Note Off.
@@ -456,6 +542,15 @@ impl App {
             }
             (Button::Right, Setting::Velocity) => {
                 view.velocity = (view.velocity + VELOCITY_STEP).min(127);
+            }
+            (Button::Left | Button::Right | Button::A, Setting::AutoOff) => {
+                view.auto_off = !view.auto_off;
+                if let Some(console) = &self.console {
+                    let saved = console.save_auto_off(view.auto_off);
+                    view.error = saved
+                        .err()
+                        .map(|error| format!("Setting not saved: {error}"));
+                }
             }
             _ => {}
         }
@@ -885,6 +980,113 @@ mod tests {
         assert_eq!(app.view.log.len(), LOG_ROWS);
         assert_eq!(app.view.log[LOG_ROWS - 1].detail, "G0  velocity 64");
         assert_eq!(app.view.notes[19], 1 << 2);
+    }
+
+    /// An application that counts its power-offs, and its settings file.
+    fn on_console(name: &str) -> (App, Receiver<()>, PathBuf) {
+        let path = std::env::temp_dir().join(format!("player-{name}-{}", std::process::id()));
+        let (off, offs) = mpsc::channel();
+        let console = Console::new(path.clone(), move || {
+            off.send(()).unwrap();
+            Ok(())
+        });
+        (app().0.on_console(console), offs, path)
+    }
+
+    #[test]
+    fn the_console_turns_off_once_after_a_warning() {
+        let (mut app, offs, _) = on_console("idle");
+        let start = app.last_activity;
+        app.check_idle(start + IDLE_LIMIT - IDLE_WARNING - SCAN_PERIOD);
+        assert_eq!(app.view.power_off, None);
+        app.check_idle(start + IDLE_LIMIT - IDLE_WARNING);
+        assert_eq!(app.view.power_off, Some(PowerOff::In(30)));
+        assert_eq!(offs.try_iter().count(), 0);
+        app.check_idle(start + IDLE_LIMIT);
+        app.handle(Event::Button(Button::A, true));
+        app.check_idle(start + IDLE_LIMIT * 2);
+        assert_eq!(app.view.power_off, Some(PowerOff::Now));
+        assert_eq!(offs.try_iter().count(), 1);
+    }
+
+    #[test]
+    fn a_button_answers_the_warning_and_does_nothing_else() {
+        let (mut app, offs, _) = on_console("answer");
+        app.check_idle(app.last_activity + IDLE_LIMIT - SCAN_PERIOD);
+        assert_eq!(app.view.power_off, Some(PowerOff::In(1)));
+        app.handle(Event::Button(Button::R1, true));
+        assert_eq!(app.view.power_off, None);
+        assert_eq!(app.view.screen, Screen::Devices);
+        app.handle(Event::Button(Button::R1, true));
+        assert_eq!(app.view.screen, Screen::Monitor);
+        assert_eq!(offs.try_iter().count(), 0);
+    }
+
+    #[test]
+    fn notes_keep_the_console_on_but_not_the_clock() {
+        let (mut app, _offs, _) = on_console("notes");
+        let warn = |app: &mut App| app.check_idle(app.last_activity + IDLE_LIMIT - SCAN_PERIOD);
+        warn(&mut app);
+        app.handle(Event::Midi(vec![0xf8, 0xfe]));
+        assert_eq!(app.view.power_off, Some(PowerOff::In(1)));
+        app.handle(Event::Midi(vec![0x90, 60, 64]));
+        assert_eq!(app.view.power_off, None);
+    }
+
+    #[test]
+    fn a_song_keeps_the_console_on_unless_it_is_paused() {
+        let (mut app, offs, _) = on_console("song");
+        let start = app.last_activity;
+        app.view.song = Some(SongView {
+            path: PathBuf::new(),
+            name: String::new(),
+            position: Duration::ZERO,
+            length: Duration::ZERO,
+            is_paused: false,
+        });
+        app.check_idle(start + IDLE_LIMIT * 3);
+        assert_eq!(app.view.power_off, None);
+        app.view.song.as_mut().unwrap().is_paused = true;
+        app.check_idle(start + IDLE_LIMIT * 4);
+        assert_eq!(offs.try_iter().count(), 1);
+    }
+
+    #[test]
+    fn the_settings_can_disable_the_power_off() {
+        let (mut app, offs, path) = on_console("setting");
+        app.view.screen = Screen::Settings;
+        app.press(Button::Down);
+        app.press(Button::Down);
+        app.press(Button::Left);
+        assert!(!app.view.auto_off);
+        assert_eq!(app.view.error, None);
+        app.check_idle(app.last_activity + IDLE_LIMIT * 2);
+        assert_eq!(app.view.power_off, None);
+        // Kept for the next start.
+        assert!(!Console::new(path.clone(), || Ok(())).auto_off());
+        // Turned on again, the five minutes start from now.
+        app.press(Button::Right);
+        app.check_idle(app.last_activity + SCAN_PERIOD);
+        assert_eq!(app.view.power_off, None);
+        assert_eq!(offs.try_iter().count(), 0);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_laptop_is_never_turned_off() {
+        let (mut app, _commands) = app();
+        app.check_idle(app.last_activity + IDLE_LIMIT * 2);
+        assert_eq!(app.view.power_off, None);
+    }
+
+    #[test]
+    fn a_failed_power_off_is_shown() {
+        let (app, _commands) = app();
+        let fail = || Err(std::io::Error::other("refused"));
+        let mut app = app.on_console(Console::new("/nonexistent/settings".into(), fail));
+        app.check_idle(app.last_activity + IDLE_LIMIT);
+        assert_eq!(app.view.power_off, None);
+        assert_eq!(app.view.error, Some("Power-off: refused".into()));
     }
 
     #[test]
