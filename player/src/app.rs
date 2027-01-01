@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+use crate::battery::{self, Battery};
 use crate::buttons::Button;
 use crate::files::{self, Entry};
 use crate::message::{note_name, Message, Parser};
@@ -119,6 +120,8 @@ pub struct View {
     pub muted: bool,
     pub sound: sound::State,
     pub error: Option<String>,
+    /// Absent when the machine has no battery supply.
+    pub battery: Option<Battery>,
 }
 
 pub struct App {
@@ -168,6 +171,7 @@ impl App {
                 muted: false,
                 sound: sound::State::Loading,
                 error: None,
+                battery: battery::read(),
             },
             sound,
             events,
@@ -534,6 +538,7 @@ impl App {
     }
 
     fn scan(&mut self) {
+        self.view.battery = battery::read();
         // A card that appears or goes away during the scan can fail it: keep
         // the last list, the next scan is close.
         let Ok(devices) = midi::devices() else {
