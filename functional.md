@@ -149,6 +149,7 @@ The console makes the sound itself, with a built-in synth. MIDI carries notes, n
 | SYS-8 | Keep the logs of the previous starts, also after a power cut. | 1 |
 | SYS-9 | Hold Menu at power-on to open the USB disk instead of the player. A start without Menu runs the player. | 2 |
 | SYS-10 | Show the MIDI folder to a computer as a USB disk, and allow browsing and deleting those files on the console. | 2 |
+| SYS-11 | Turn the console off after 5 minutes without use, to save the battery. A button, a song being played or a note from the instrument counts as use; a paused song, the MIDI clock and active sensing do not. A warning takes the screen for the last 30 seconds, and any button cancels it. The settings can disable this, and the choice is kept after power-off. | 2 |
 
 ### Safety of the controlled device
 
@@ -170,7 +171,7 @@ Proposed screens, on 640 × 480 **(to confirm)**:
 2. **Monitor**: live messages, active notes. *Written.*
 3. **Play**: notes from the buttons. *Written, for the synth and the device.*
 4. **Files**: `.mid` list and transport. *Written.*
-5. **Settings**: channel, velocity, SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
+5. **Settings**: channel, velocity, automatic power-off (SYS-11), SoundFont. *Written, without the SoundFont.* The octave and the volume have their own buttons.
 
 | Control | Action |
 | --- | --- |
