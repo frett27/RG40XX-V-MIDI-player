@@ -29,7 +29,7 @@ From the tree you are working in. In a worktree, point at the music library:
 MIDI=/path/to/midi bsp/r36s/add-player.sh ~/.ssh/id_rsa.pub
 ```
 
-The image is `~/.cache/r36s-bsp/r36s-player.img`. It contains the SSH public key, not a password.
+The image is `~/.cache/r36s-bsp/r36s-player.img`. It contains the SSH public key given to `add-player.sh`; without one, no key is added.
 
 ## 3. Write the spare card
 

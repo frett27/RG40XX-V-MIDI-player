@@ -1,13 +1,14 @@
 #!/bin/sh
-# Build the console image with `player`, its music and an SSH key.
+# Build the console image with `player` and its music.
 #
-#   ./build-player-image.sh [SSH public key]     default: ~/.ssh/id_rsa.pub
+#   ./build-player-image.sh [SSH public key]     without a key: no SSH access
 #
 # It builds `player` and `usbdisk` first. Select the music before, see ../../README.md.
 # ARMBIAN is the Armbian checkout, MIDI the folder of the music.
 set -eu
 
-KEY=$(realpath "${1:-$HOME/.ssh/id_rsa.pub}")
+KEY=
+[ $# -eq 0 ] || KEY=$(realpath -e "$1")
 cd "$(dirname "$0")"
 ARMBIAN=${ARMBIAN:-$HOME/.cache/rg40xxv-bsp/armbian-build}
 MIDI=${MIDI:-../../midi}
@@ -32,7 +33,7 @@ cp "$SHARED/player-midi-volume" "$PAYLOAD/player-midi-volume"
 cp "$SHARED/usbdisk-gadget" "$PAYLOAD/usbdisk-gadget"
 "$SHARED/compile-menu-held.sh" "$PAYLOAD/menu-held"
 cp -r "$MIDI" "$PAYLOAD/midi"
-cp "$KEY" "$PAYLOAD/authorized_keys"
+[ -z "$KEY" ] || cp "$KEY" "$PAYLOAD/authorized_keys"
 
 USERPATCHES_PATH=$(realpath userpatches)
 export USERPATCHES_PATH

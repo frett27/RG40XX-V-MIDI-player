@@ -95,7 +95,7 @@ The script shows the card, waits for `yes`, writes it, and reads it again to che
 
 1. Turn the console off, and take the original card out of slot 1.
 2. Put the new card in slot 1, and turn the console on. The first start takes longer, because the system grows to the size of the card.
-3. Find its address in the list of devices of the router, then connect. With the base image, the password is `1234`, and Armbian asks for a new one at the first login. The image with `player` only accepts your SSH key.
+3. Find its address in the list of devices of the router, then connect. With the base image, the password is `1234`, and Armbian asks for a new one at the first login. The image with `player` only accepts the SSH key it was built with; the published one has none.
 
 ```bash
 ssh root@<console>
