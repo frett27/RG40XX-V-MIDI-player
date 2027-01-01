@@ -13,3 +13,7 @@
 
 # What build-player-image.sh puts in the image: program, music, SSH key
 /bsp/rg40xxv/userpatches/overlay/payload/
+
+# Keys, never in this public repository
+authorized_keys
+*.pub
