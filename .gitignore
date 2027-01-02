@@ -17,3 +17,6 @@
 # Keys, never in this public repository
 authorized_keys
 *.pub
+
+# Intermediate files of the VectorCraft packaging front
+/material/.build/

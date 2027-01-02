@@ -8,6 +8,7 @@ Read from the original card on 2026-12-26, without writing it.
 
 | Item | Value | Source |
 | --- | --- | --- |
+| Form | Vertical: screen above the controls | the unit |
 | SoC | Rockchip RK3326, 4 × Cortex-A35 | device tree of the original card |
 | Screen | Panel 4, `elida,kd35t133` | `rk3326-r35s-linux.dtb`, MD5 `4863e7544738df62eaae4a1bec031fd9` |
 | Marker | `R36S V5.txt` | boot partition of the original card |
