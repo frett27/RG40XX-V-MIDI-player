@@ -25,6 +25,7 @@ Do not copy a fact from one document into another. Link to the source.
 | R36S system image | [bsp/r36s/README.md](../../../bsp/r36s/README.md) |
 | Build the R36S image and write the card | [bsp/r36s/install.md](../../../bsp/r36s/install.md) |
 | Build and use the applications | [README.md](../../../README.md) |
+| Illustrated user manuals | [manual/README.md](../../../manual/README.md) |
 | Publish both console images | [bsp/README.md](../../../bsp/README.md#release) |
 | Who does what, current state, git | [AGENTS.md](../../../AGENTS.md) |
 

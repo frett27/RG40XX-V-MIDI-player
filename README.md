@@ -65,7 +65,7 @@ To build the images yourself, follow [bsp/rg40xxv/install.md](bsp/rg40xxv/instal
 
 ## Use the console
 
-This is for a console with our system. To install it, see [Install](#install).
+This is for a console with our system. To install it, see [Install](#install). The illustrated manuals, in French and in English, are in [manual/](manual/README.md).
 
 **Turn on.** On the RG40XX V, the screen stays black for about 7 seconds, then shows a picture. The interface follows about 20 seconds after power-on, and an instrument can be used at once. The speaker is ready about 8 seconds later. The R36S also shows the start-up picture, then `player`.
 
@@ -144,6 +144,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | [bsp/r36s/README.md](bsp/r36s/README.md) | System for the R36S |
 | [bsp/r36s/install.md](bsp/r36s/install.md) | Build the R36S image and write it to a spare card |
 | [AGENTS.md](AGENTS.md) | Current state, remaining work, and rules shared by all the chats |
+| [manual/](manual/README.md) | Illustrated user manuals, French and English, for the RG40XX V and the R36S |
 | [datasheet/](datasheet/) | Component datasheets, listed below |
 
 ## Folders
@@ -157,6 +158,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | `egui-mali/` | Display library for egui on Mali consoles, made to be used in other projects too: see its [README](egui-mali/README.md) |
 | `datasheet/` | Datasheets and standards |
 | `images/` | Pictures of this documentation |
+| `manual/` | User manuals drawn in VectorCraft: see [manual/README.md](manual/README.md) |
 | `midi/` | Piano library, generated and not in git: see [MIDI files](#midi-files) |
 
 ## Build the application
