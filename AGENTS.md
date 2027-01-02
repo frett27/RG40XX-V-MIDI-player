@@ -10,6 +10,7 @@ Several chats work on this project at the same time. Read this file before chang
 | Console facts, choices for the system image | `bsp/README.md`, then the platform folder |
 | Building the image and writing the card | the platform `install.md` |
 | Building and using the application, datasheets | `README.md` |
+| Illustrated user manuals, French and English | `manual/` |
 | Packaging front of the R36S | `material/` |
 | Who does what, current state | this file |
 
@@ -29,6 +30,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Application | `player/` | Synth, MIDI input, MIDI output and interface work on the console under Armbian. MIDI files: whole songs played to the Disklavier. Interface on egui, with our own display library `egui-mali/`. `usbdisk/` is the Menu-boot file manager. The header shows the battery level on the RG40XX V and the R36S; the user confirmed 0% on a discharged R36S on 2026-12-27. 2027-01-01: automatic power-off after 5 minutes (SYS-11), and six languages (SYS-12, `lang/`), chosen in the settings. The power-off was tried on the RG40XX V: setting, warning, cancellation, and off after exactly 300 s. The disk was clean at the next start. The languages were tried there too. Both confirmed by the user on the R36S |
 | Documents, console tests | root files | MIDI input confirmed by the user |
 | R36S | `bsp/r36s/` | 2027-01-01: the image published as v0.4 was written to the spare card and its tests confirmed by the user. Still to start on a console: the v0.4 image of the RG40XX V. MIDI adapter confirmed on the OTG port. Developer mode for SSH is accepted, not built yet: [bsp/r36s/README.md](bsp/r36s/README.md#the-otg-port). Mixer, battery, USB disk, start-up picture |
+| Manual | `manual/` | 2027-01-01: French and English A4 manuals drawn in VectorCraft: buttons of both consoles, and how to reach each function. Also a one-page A4 landscape sheet in each language: every screen, with arrows on the explanations. Sources, PDFs and rebuild: [manual/README.md](manual/README.md) |
 | Material | `material/` | 2027-01-02: printable front of the R36S packaging, 103 × 163 mm, drawn in VectorCraft. French version in black and white, for a laser printer. Rebuild: [material/README.md](material/README.md) |
 
 ## Working with git
