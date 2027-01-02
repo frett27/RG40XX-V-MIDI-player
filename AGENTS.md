@@ -11,6 +11,7 @@ Several chats work on this project at the same time. Read this file before chang
 | Building the image and writing the card | the platform `install.md` |
 | Building and using the application, datasheets | `README.md` |
 | Illustrated user manuals, French and English | `manual/` |
+| Packaging front of the R36S | `material/` |
 | Who does what, current state | this file |
 
 Do not copy a fact from one document into another: link to it.
@@ -30,6 +31,7 @@ Each chat works on its own branch, in its own folder: see [Working with git](#wo
 | Documents, console tests | root files | MIDI input confirmed by the user |
 | R36S | `bsp/r36s/` | 2027-01-01: the image published as v0.4 was written to the spare card and its tests confirmed by the user. Still to start on a console: the v0.4 image of the RG40XX V. MIDI adapter confirmed on the OTG port. Developer mode for SSH is accepted, not built yet: [bsp/r36s/README.md](bsp/r36s/README.md#the-otg-port). Mixer, battery, USB disk, start-up picture |
 | Manual | `manual/` | 2027-01-01: French and English A4 manuals drawn in VectorCraft: buttons of both consoles, and how to reach each function. Also a one-page A4 landscape sheet in each language: every screen, with arrows on the explanations. Sources, PDFs and rebuild: [manual/README.md](manual/README.md) |
+| Material | `material/` | 2027-01-02: printable front of the R36S packaging, 103 × 163 mm, drawn in VectorCraft. French version in black and white, for a laser printer. Rebuild: [material/README.md](material/README.md) |
 
 ## Working with git
 

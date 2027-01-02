@@ -21,3 +21,6 @@ authorized_keys
 # Intermediate files of the VectorCraft manuals
 /manual/.build/
 /manual/__pycache__/
+
+# Intermediate files of the VectorCraft packaging front
+/material/.build/

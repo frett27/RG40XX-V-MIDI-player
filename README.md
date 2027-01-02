@@ -145,6 +145,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | [bsp/r36s/install.md](bsp/r36s/install.md) | Build the R36S image and write it to a spare card |
 | [AGENTS.md](AGENTS.md) | Current state, remaining work, and rules shared by all the chats |
 | [manual/](manual/README.md) | Illustrated user manuals, French and English, for the RG40XX V and the R36S |
+| [material/](material/README.md) | Printable front of the R36S packaging, 103 × 163 mm |
 | [datasheet/](datasheet/) | Component datasheets, listed below |
 
 ## Folders
@@ -159,6 +160,7 @@ The application is not tied to one brand: it lists every MIDI device that Linux 
 | `datasheet/` | Datasheets and standards |
 | `images/` | Pictures of this documentation |
 | `manual/` | User manuals drawn in VectorCraft: see [manual/README.md](manual/README.md) |
+| `material/` | Printable packaging front of the R36S: see [material/README.md](material/README.md) |
 | `midi/` | Piano library, generated and not in git: see [MIDI files](#midi-files) |
 
 ## Build the application
